@@ -11,9 +11,13 @@ public final class SplineShotPlugin extends JavaPlugin {
     @Getter
     private static SplineShotPlugin instance;
 
+    @Getter
+    private static MessageParser messageParser;
+
     @Override
     public void onEnable() {
         instance = this;
+        messageParser = new MessageParser(this);
 
         getLogger().info(this + " by ST3V1K enabled.");
     }
