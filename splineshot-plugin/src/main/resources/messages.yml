@@ -1,0 +1,24 @@
+# SplineShot Messages
+# All messages support MiniMessage format: https://docs.advntr.dev/minimessage/format.html
+
+prefix: '<gray>[<gradient:#4facfe:#00f2fe>SplineShot</gradient>]</gray> '
+
+general:
+  no-permission: '<red>You do not have permission to do that.'
+  player-only: '<red>This command can only be run by a player.'
+  player-not-found: '<red>Player <yellow>{player}</yellow> not found.'
+
+cinematic:
+  not-found: '<red>Cinematic <yellow>{id}</yellow> not found.'
+  started: '<green>Cinematic <yellow>{id}</yellow> started.'
+  stopped: '<green>Cinematic stopped.'
+  already-playing: '<red>A cinematic is already playing for this player.'
+  not-playing: '<red>No cinematic is currently playing for this player.'
+  created: '<green>Cinematic <yellow>{id}</yellow> created.'
+  deleted: '<green>Cinematic <yellow>{id}</yellow> deleted.'
+  saved: '<green>Cinematic <yellow>{id}</yellow> saved.'
+
+keyframe:
+  added: '<green>Keyframe added at your current position.'
+  removed: '<green>Keyframe <yellow>{index}</yellow> removed.'
+  none: '<red>This cinematic has no keyframes.'

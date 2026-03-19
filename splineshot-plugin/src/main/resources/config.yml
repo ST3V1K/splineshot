@@ -1,0 +1,28 @@
+# SplineShot Configuration
+enabled: true
+
+# Default settings applied to all cinematics unless overridden per-cinematic
+defaults:
+  # Interpolation algorithm: CATMULL_ROM, BEZIER, HERMITE, LINEAR
+  interpolation: CATMULL_ROM
+  # Duration in ticks (20 ticks = 1 second)
+  duration: 100
+  # Whether to restore the player's position after the cinematic ends
+  restore-position: true
+  # Whether to restore the player's gamemode after the cinematic ends
+  restore-gamemode: true
+  # Gamemode to put the player in during a cinematic: SPECTATOR, ADVENTURE
+  cinematic-gamemode: SPECTATOR
+  # Whether to hide the player's HUD during a cinematic
+  hide-hud: true
+
+camera:
+  # How many ticks the display entity interpolates over (controls client-side smoothness)
+  # Lower = snappier, higher = smoother. Recommended: 2-4
+  interpolation-duration: 3
+
+storage:
+  # Where cinematics are saved: YAML, MONGODB (not yet implemented)
+  type: YAML
+  # Folder name inside the plugin data folder where cinematic files are stored
+  folder: cinematics

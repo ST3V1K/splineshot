@@ -1,0 +1,23 @@
+name: SplineShot
+version: '${version}'
+main: me.st3v1k.splineshot.plugin.SplineShotPlugin
+api-version: '1.21'
+description: Smooth cinematic camera paths for Paper servers
+authors:
+  - ST3V1K
+website: https://github.com/ST3V1K/splineshot
+
+commands:
+  splineshot:
+    description: SplineShot main command
+    aliases: [ ss, cam ]
+    usage: /splineshot <subcommand>
+    permission: splineshot.use
+
+permissions:
+  splineshot.use:
+    description: Access basic SplineShot commands
+    default: op
+  splineshot.admin:
+    description: Access all SplineShot commands
+    default: op
