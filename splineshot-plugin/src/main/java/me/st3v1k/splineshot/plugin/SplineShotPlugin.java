@@ -14,6 +14,8 @@ import me.st3v1k.splineshot.plugin.scheduler.FoliaSchedulerAdapter;
 import me.st3v1k.splineshot.plugin.scheduler.SchedulerAdapter;
 import me.st3v1k.splineshot.plugin.storage.CinematicStorage;
 import me.st3v1k.splineshot.plugin.storage.YamlCinematicStorage;
+import me.st3v1k.splineshot.plugin.trigger.TriggerLoader;
+import me.st3v1k.splineshot.plugin.trigger.TriggerRegistryImpl;
 import net.kyori.adventure.audience.Audience;
 import net.kyori.adventure.platform.bukkit.BukkitAudiences;
 import net.kyori.adventure.text.Component;
@@ -46,6 +48,12 @@ public final class SplineShotPlugin extends JavaPlugin {
     @Getter
     private BukkitAudiences audiences;
 
+    @Getter
+    private TriggerRegistryImpl triggerRegistry;
+
+    @Getter
+    private TriggerLoader triggerLoader;
+
     @Override
     public void onLoad() {
         PacketEvents.setAPI(SpigotPacketEventsBuilder.build(this));
@@ -70,6 +78,12 @@ public final class SplineShotPlugin extends JavaPlugin {
 
         SplineShotAPI.register(cinematicManager);
 
+        // Trigger system — must be after cinematicManager is set
+        triggerRegistry = new TriggerRegistryImpl(this);
+        SplineShotAPI.registerTriggerRegistry(triggerRegistry);
+        triggerLoader = new TriggerLoader(this);
+        triggerLoader.load();
+
         // Suppress outbound SPECTATOR gamemode packets for cinematic players
         PacketEvents.getAPI().getEventManager().registerListener(new PacketInterceptor(this));
 
@@ -79,7 +93,7 @@ public final class SplineShotPlugin extends JavaPlugin {
         // Repeating task — sends a blank action bar every 2 s to suppress the
         // hotbar text area for players whose HUD is hidden during a cinematic.
         schedulerAdapter.runLocationTimer(
-                getServer().getWorlds().get(0).getSpawnLocation(),
+                getServer().getWorlds().getFirst().getSpawnLocation(),
                 this::tickHudSuppression, 1L, 40L);
 
         getLogger().info("SplineShot by ST3V1K enabled. Folia=" + isFolia);
@@ -88,6 +102,7 @@ public final class SplineShotPlugin extends JavaPlugin {
     @Override
     public void onDisable() {
         schedulerAdapter.cancelAll();
+        if (triggerRegistry != null) triggerRegistry.unregisterAll();
         if (audiences != null) audiences.close();
         PacketEvents.getAPI().terminate();
         getLogger().info("SplineShot by ST3V1K disabled.");

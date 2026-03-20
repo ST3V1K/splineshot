@@ -43,3 +43,9 @@ visualizer:
   stopped: '<green>Visualization stopped.'
   not-running: '<red>No visualization is currently running.'
   no-keyframes: '<red>Cinematic <yellow><id></yellow> has no keyframes to visualize.'
+
+trigger:
+  not-found: '<red>Trigger <yellow><trigger></yellow> not found.'
+  none: '<yellow>No triggers are currently registered.'
+  fired: '<green>Fired trigger <yellow><trigger></yellow> for <white><player></white>.'
+  cannot-fire: '<red>Trigger <yellow><trigger></yellow> cannot fire for <yellow><player></yellow> right now (cooldown, once-limit, or missing permission).'

@@ -4,7 +4,6 @@ import me.st3v1k.splineshot.interpolation.BezierInterpolator;
 import me.st3v1k.splineshot.interpolation.CatmullRomInterpolator;
 import me.st3v1k.splineshot.interpolation.HermiteInterpolator;
 import me.st3v1k.splineshot.interpolation.Interpolator;
-import me.st3v1k.splineshot.interpolation.LinearInterpolator;
 import me.st3v1k.splineshot.keyframe.Keyframe;
 import me.st3v1k.splineshot.path.CameraPath;
 import org.bukkit.configuration.ConfigurationSection;
@@ -50,7 +49,7 @@ public final class CinematicSerializer {
     public static CameraPath deserialize(ConfigurationSection config) {
         String interpolationType = config.getString("interpolation", "CATMULL_ROM");
         long durationTicks = config.getLong("duration-ticks", 100L);
-        Interpolator interpolator = interpolatorFromName(interpolationType);
+        Interpolator interpolator = Interpolator.fromName(interpolationType);
 
         List<Keyframe> keyframes = new ArrayList<>();
         ConfigurationSection kfRoot = config.getConfigurationSection("keyframes");
@@ -69,7 +68,7 @@ public final class CinematicSerializer {
                         if (kf != null) {
                             // Per-keyframe overrides: absent key → null → inherit from path
                             Interpolator kfInterp = kf.isSet("interpolation")
-                                    ? interpolatorFromName(kf.getString("interpolation", "CATMULL_ROM")) : null;
+                                    ? Interpolator.fromName(kf.getString("interpolation", "CATMULL_ROM")) : null;
                             Boolean kfShowPlayers = kf.isSet("show-players")
                                     ? kf.getBoolean("show-players") : null;
                             Boolean kfShowCinematicPlayer = kf.isSet("show-cinematic-player")
@@ -103,16 +102,6 @@ public final class CinematicSerializer {
             case BezierInterpolator ignored -> "BEZIER";
             case HermiteInterpolator ignored -> "HERMITE";
             default -> "LINEAR";
-        };
-    }
-
-    public static Interpolator interpolatorFromName(String name) {
-        return switch (name.toUpperCase()) {
-            case "BEZIER" -> new BezierInterpolator();
-            case "HERMITE" -> new HermiteInterpolator();
-            case "LINEAR" -> new LinearInterpolator();
-            case "CATMULL_ROM" -> new CatmullRomInterpolator();
-            default -> throw new IllegalArgumentException("Unknown interpolation: " + name);
         };
     }
 }

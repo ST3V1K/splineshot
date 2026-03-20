@@ -1,0 +1,61 @@
+# SplineShot Triggers
+# Fires cinematics automatically based on in-game events.
+#
+# Supported types: REGION_ENTER, BLOCK_INTERACT, COMMAND
+#
+# Common options (all types):
+#   cinematic:        ID of the cinematic to play (required)
+#   cooldown:         Seconds a player must wait before this can fire again (default: 0)
+#   once:             If true, fires at most once per player, ever — persisted across restarts (default: false)
+#   permission:       Optional permission node required to activate — empty string = anyone (default: "")
+#   cancel-if-playing: Skip if the player is already watching a cinematic (default: true)
+#
+# Use /ss trigger <id> <player> to fire any trigger manually regardless of type.
+# Use /ss triggers to list all loaded triggers and their status.
+# Use /ss reload to reload this file.
+
+triggers:
+
+  # ── REGION_ENTER ──────────────────────────────────────────────────────────────
+  # Fires when a player walks (or teleports) into the defined bounding box.
+  # The trigger only fires on entry — moving around inside does not re-trigger.
+
+  # example-region:
+  #   type: REGION_ENTER
+  #   cinematic: my-cinematic
+  #   world: world
+  #   min: [-100, 60, -100]   # [x, y, z] — order doesn't matter, min/max are auto-normalized
+  #   max: [100, 80, 100]
+  #   cooldown: 300            # 5 minutes between re-triggers per player
+  #   once: false
+  #   permission: ""
+  #   cancel-if-playing: true
+
+  # ── BLOCK_INTERACT ────────────────────────────────────────────────────────────
+  # Fires when a player right-clicks a specific block.
+  # The block interaction is cancelled so the block doesn't also do its normal thing.
+
+  # example-block:
+  #   type: BLOCK_INTERACT
+  #   cinematic: my-cinematic
+  #   world: world
+  #   x: 50
+  #   y: 65
+  #   z: 200
+  #   cooldown: 60
+  #   once: false
+  #   permission: ""
+  #   cancel-if-playing: true
+
+  # ── COMMAND ───────────────────────────────────────────────────────────────────
+  # No automatic activation — fired explicitly via:
+  #   /ss trigger <id> <player>
+  # Useful for command blocks, other plugins, or scripts. Still enforces cooldown/once/permission.
+
+  # example-command:
+  #   type: COMMAND
+  #   cinematic: my-cinematic
+  #   cooldown: 0
+  #   once: false
+  #   permission: "splineshot.admin"
+  #   cancel-if-playing: true

@@ -1,15 +1,15 @@
 package me.st3v1k.splineshot.plugin.command;
 
 import me.st3v1k.splineshot.api.builder.CinematicBuilder;
-import me.st3v1k.splineshot.interpolation.BezierInterpolator;
-import me.st3v1k.splineshot.interpolation.CatmullRomInterpolator;
-import me.st3v1k.splineshot.interpolation.HermiteInterpolator;
 import me.st3v1k.splineshot.interpolation.Interpolator;
-import me.st3v1k.splineshot.interpolation.LinearInterpolator;
 import me.st3v1k.splineshot.keyframe.Keyframe;
 import me.st3v1k.splineshot.path.CameraPath;
 import me.st3v1k.splineshot.plugin.SplineShotPlugin;
 import me.st3v1k.splineshot.plugin.storage.CinematicSerializer;
+import me.st3v1k.splineshot.plugin.trigger.AbstractTrigger;
+import me.st3v1k.splineshot.plugin.trigger.BlockInteractTrigger;
+import me.st3v1k.splineshot.plugin.trigger.CommandTrigger;
+import me.st3v1k.splineshot.plugin.trigger.RegionEnterTrigger;
 import me.st3v1k.splineshot.plugin.visualizer.PathVisualizer;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
@@ -59,6 +59,11 @@ public final class SplineShotCommand {
     @Suggestions("cinematic-ids")
     public List<String> suggestCinematicIds(CommandContext<CommandSender> ctx, String input) {
         return List.copyOf(plugin.getCinematicStorage().list());
+    }
+
+    @Suggestions("trigger-ids")
+    public List<String> suggestTriggerIds(CommandContext<CommandSender> ctx, String input) {
+        return List.copyOf(plugin.getTriggerRegistry().ids());
     }
 
     @Suggestions("cinematic-options")
@@ -125,6 +130,8 @@ public final class SplineShotCommand {
         sender.sendMessage("  /splineshot visualize <id>");
         sender.sendMessage("  /splineshot stopvisualize");
         sender.sendMessage("  /splineshot list");
+        sender.sendMessage("  /splineshot triggers");
+        sender.sendMessage("  /splineshot trigger <triggerId> <player>");
         sender.sendMessage("  /splineshot reload");
     }
 
@@ -541,7 +548,7 @@ public final class SplineShotCommand {
             CinematicBuilder builder = copyWith(existing);
             try {
                 switch (option.toLowerCase()) {
-                    case "interpolation" -> builder.interpolator(interpolatorFromName(value));
+                    case "interpolation" -> builder.interpolator(Interpolator.fromName(value));
                     case "duration" -> builder.duration(Long.parseLong(value));
                     case "show-players" -> builder.showPlayers(parseBoolean(value));
                     case "show-cinematic-player" -> builder.showCinematicPlayer(parseBoolean(value));
@@ -598,6 +605,62 @@ public final class SplineShotCommand {
         plugin.getMessageParser().send(sender, "visualizer.stopped");
     }
 
+    // ── Triggers ─────────────────────────────────────────────────────────────────
+
+    @Command("splineshot|ss|cam triggers")
+    @CommandDescription("List all registered triggers")
+    @Permission("splineshot.use")
+    public void onTriggers(CommandSender sender) {
+        var ids = plugin.getTriggerRegistry().ids();
+        if (ids.isEmpty()) {
+            plugin.getMessageParser().send(sender, "trigger.none");
+            return;
+        }
+        plugin.sendMessage(sender, plugin.getMessageParser().getPrefix());
+        for (String id : ids) {
+            plugin.getTriggerRegistry().get(id).ifPresent(t -> {
+                String type = switch (t) {
+                    case RegionEnterTrigger ignored -> "REGION_ENTER";
+                    case BlockInteractTrigger ignored -> "BLOCK_INTERACT";
+                    case CommandTrigger ignored -> "COMMAND";
+                    default -> "CUSTOM";
+                };
+                AbstractTrigger at = t instanceof AbstractTrigger a ? a : null;
+                String detail = "";
+                if (at != null) {
+                    detail = " [cooldown=" + at.getCooldownSeconds() + "s"
+                            + (at.isOnce() ? ", once" : "")
+                            + (!at.getPermission().isEmpty() ? ", perm=" + at.getPermission() : "")
+                            + "]";
+                }
+                plugin.sendMessage(sender, Component.text()
+                        .append(Component.text("  " + id, NamedTextColor.GOLD))
+                        .append(Component.text(" " + type + " → " + t.getCinematicId(), NamedTextColor.WHITE))
+                        .append(Component.text(detail, NamedTextColor.GRAY))
+                        .build());
+            });
+        }
+    }
+
+    @Command("splineshot|ss|cam trigger <triggerId> <player>")
+    @CommandDescription("Manually fire a trigger for a player")
+    @Permission("splineshot.admin")
+    public void onTrigger(CommandSender sender,
+                          @Argument(value = "triggerId", suggestions = "trigger-ids") String triggerId,
+                          @Argument("player") Player target) {
+        plugin.getTriggerRegistry().get(triggerId).ifPresentOrElse(trigger -> {
+            if (!trigger.canFire(target)) {
+                plugin.getMessageParser().send(sender, "trigger.cannot-fire",
+                        Map.of("trigger", triggerId, "player", target.getName()));
+                return;
+            }
+            trigger.fire(target);
+            plugin.getMessageParser().send(sender, "trigger.fired",
+                    Map.of("trigger", triggerId, "player", target.getName()));
+        }, () -> plugin.getMessageParser().send(sender, "trigger.not-found",
+                Map.of("trigger", triggerId)));
+    }
+
     // ── List / reload ────────────────────────────────────────────────────────────
 
     @Command("splineshot|ss|cam list")
@@ -620,6 +683,7 @@ public final class SplineShotCommand {
         plugin.getConfigManager().reload();
         plugin.getMessageParser().reload();
         plugin.getCinematicStorage().reload();
+        plugin.getTriggerLoader().load();
         plugin.getMessageParser().send(sender, "general.reload");
     }
 
@@ -676,16 +740,6 @@ public final class SplineShotCommand {
 
     private static Interpolator parseInterpolatorOrInherit(String value) {
         if (value.equalsIgnoreCase("inherit")) return null;
-        return interpolatorFromName(value);
-    }
-
-    private static Interpolator interpolatorFromName(String name) {
-        return switch (name.toUpperCase()) {
-            case "BEZIER" -> new BezierInterpolator();
-            case "HERMITE" -> new HermiteInterpolator();
-            case "LINEAR" -> new LinearInterpolator();
-            case "CATMULL_ROM" -> new CatmullRomInterpolator();
-            default -> throw new IllegalArgumentException("Unknown interpolation: " + name);
-        };
+        return Interpolator.fromName(value);
     }
 }
