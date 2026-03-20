@@ -2,11 +2,10 @@ plugins {
     java
     `java-library`
     `maven-publish`
-    id("io.papermc.paperweight.userdev")
 }
 
 dependencies {
-    paperweight.paperDevBundle("${property("paper_version")}")
+    compileOnly("io.papermc.paper:paper-api:${property("paper_version")}")
 
     compileOnly("org.projectlombok:lombok:1.18.44")
     annotationProcessor("org.projectlombok:lombok:1.18.44")

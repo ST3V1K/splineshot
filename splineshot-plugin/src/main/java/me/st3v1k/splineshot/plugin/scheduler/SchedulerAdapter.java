@@ -1,0 +1,18 @@
+package me.st3v1k.splineshot.plugin.scheduler;
+
+import org.bukkit.Location;
+import org.bukkit.entity.Entity;
+
+/** Abstracts Bukkit and Folia schedulers so the rest of the plugin never needs to check isFolia. */
+public interface SchedulerAdapter {
+
+    ScheduledTask runEntityTimer(Entity entity, Runnable task, long delayTicks, long periodTicks);
+    ScheduledTask runLocationTimer(Location location, Runnable task, long delayTicks, long periodTicks);
+    void runNextTick(Runnable task);
+    void runAsync(Runnable task);
+
+    /** Teleport an entity safely — async on Folia, sync on Bukkit. */
+    void teleport(Entity entity, Location location);
+
+    void cancelAll();
+}
