@@ -34,6 +34,11 @@ public class FoliaSchedulerAdapter implements me.st3v1k.splineshot.plugin.schedu
     }
 
     @Override
+    public void runAtLocation(Location location, Runnable task) {
+        plugin.getServer().getRegionScheduler().run(plugin, location, st -> task.run());
+    }
+
+    @Override
     public void runNextTick(Runnable task) {
         plugin.getServer().getGlobalRegionScheduler().run(plugin, st -> task.run());
     }

@@ -30,6 +30,11 @@ public class BukkitSchedulerAdapter implements SchedulerAdapter {
     }
 
     @Override
+    public void runAtLocation(Location location, Runnable task) {
+        plugin.getServer().getScheduler().runTask(plugin, task);
+    }
+
+    @Override
     public void runNextTick(Runnable task) {
         plugin.getServer().getScheduler().runTask(plugin, task);
     }

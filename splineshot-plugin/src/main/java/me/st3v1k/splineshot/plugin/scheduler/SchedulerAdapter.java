@@ -10,6 +10,9 @@ public interface SchedulerAdapter {
 
     ScheduledTask runLocationTimer(Location location, Runnable task, long delayTicks, long periodTicks);
 
+    /** Run {@code task} once on the region thread that owns {@code location}. */
+    void runAtLocation(Location location, Runnable task);
+
     void runNextTick(Runnable task);
 
     void runAsync(Runnable task);

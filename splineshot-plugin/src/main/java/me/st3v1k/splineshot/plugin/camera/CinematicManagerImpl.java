@@ -33,7 +33,9 @@ public class CinematicManagerImpl implements CinematicManager {
     @Override
     public void play(Player player, String cinematicId) {
         plugin.getCinematicStorage().load(cinematicId).ifPresentOrElse(
-                path -> startCinematic(player, cinematicId, path),
+                path -> plugin.getSchedulerAdapter().runAtLocation(
+                        player.getLocation(),
+                        () -> startCinematic(player, cinematicId, path)),
                 () -> plugin.getLogger().warning("Cinematic not found: " + cinematicId)
         );
     }
