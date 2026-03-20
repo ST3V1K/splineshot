@@ -1,4 +1,3 @@
-# SplineShot Configuration
 enabled: true
 debug: false
 
@@ -12,14 +11,17 @@ defaults:
   restore-position: true
   # Whether to restore the player's gamemode after the cinematic ends
   restore-gamemode: true
-  # Gamemode to put the player in during a cinematic: SPECTATOR, ADVENTURE
-  cinematic-gamemode: SPECTATOR
-  # Whether to hide the player's HUD during a cinematic
+  # Whether to hide the player's HUD (action bar + title area) during a cinematic
   hide-hud: true
-  # Whether other players are visible during the cinematic
+  # Whether other players are visible to the cinematic player during playback
   show-players: true
-  # Whether a fake NPC of the cinematic player is shown (only if show-players is true)
+  # Whether a fake NPC copy of the cinematic player is shown to themselves
+  # (so they can see their own body in the scene). Only applies if show-players is true.
   show-cinematic-player: true
+  # Whether the fake NPC is also shown to other online players.
+  # When false, other players will see the cinematic player disappear (spectator).
+  # When true, other players see the NPC standing at the cinematic start location.
+  show-npc-to-others: false
   # Whether to append the first keyframe as a hidden last point so the spline
   # curves smoothly back to the start. Does not store an extra keyframe on disk.
   close-loop: false
@@ -33,7 +35,7 @@ camera:
   interpolation-duration: 3
 
 storage:
-  # Where cinematics are saved: YAML, MONGODB (not yet implemented)
+  # Where cinematics are saved: YAML (MONGODB not yet implemented)
   type: YAML
   # Folder name inside the plugin data folder where cinematic files are stored
   folder: cinematics

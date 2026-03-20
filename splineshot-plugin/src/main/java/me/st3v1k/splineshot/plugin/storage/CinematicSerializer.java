@@ -24,6 +24,7 @@ public final class CinematicSerializer {
         config.set("duration-ticks", path.getDurationTicks());
         config.set("show-players", path.isShowPlayers());
         config.set("show-cinematic-player", path.isShowCinematicPlayer());
+        config.set("show-npc-to-others", path.isShowNpcToOthers());
         config.set("close-loop", path.isCloseLoop());
         config.set("loop", path.isLoop());
 
@@ -89,10 +90,11 @@ public final class CinematicSerializer {
         }
         boolean showPlayers = config.getBoolean("show-players", true);
         boolean showCinematicPlayer = config.getBoolean("show-cinematic-player", true);
+        boolean showNpcToOthers = config.getBoolean("show-npc-to-others", false);
         boolean closeLoop = config.getBoolean("close-loop", false);
         boolean loop = config.getBoolean("loop", false);
         return new CameraPath(keyframes, interpolator, durationTicks,
-                showPlayers, showCinematicPlayer, closeLoop, loop);
+                showPlayers, showCinematicPlayer, showNpcToOthers, closeLoop, loop);
     }
 
     public static String interpolatorName(Interpolator interpolator) {

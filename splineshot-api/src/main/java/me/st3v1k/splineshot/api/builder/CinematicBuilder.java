@@ -13,6 +13,7 @@ public class CinematicBuilder {
     private long durationTicks = 100L;
     private boolean showPlayers = true;
     private boolean showCinematicPlayer = true;
+    private boolean showNpcToOthers = false;
     private boolean closeLoop = false;
     private boolean loop = false;
 
@@ -41,6 +42,12 @@ public class CinematicBuilder {
         return this;
     }
 
+    /** Whether the NPC body is also shown to other online players, not just the viewer. */
+    public CinematicBuilder showNpcToOthers(boolean showNpcToOthers) {
+        this.showNpcToOthers = showNpcToOthers;
+        return this;
+    }
+
     /** Append a copy of the first keyframe as the last point at runtime so the path closes smoothly. */
     public CinematicBuilder closeLoop(boolean closeLoop) {
         this.closeLoop = closeLoop;
@@ -55,6 +62,6 @@ public class CinematicBuilder {
 
     public CameraPath build() {
         return new CameraPath(List.copyOf(keyframes), interpolator, durationTicks,
-                showPlayers, showCinematicPlayer, closeLoop, loop);
+                showPlayers, showCinematicPlayer, showNpcToOthers, closeLoop, loop);
     }
 }

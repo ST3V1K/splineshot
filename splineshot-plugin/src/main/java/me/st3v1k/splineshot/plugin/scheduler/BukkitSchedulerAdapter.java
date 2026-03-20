@@ -19,14 +19,14 @@ public class BukkitSchedulerAdapter implements SchedulerAdapter {
     public ScheduledTask runEntityTimer(Entity entity, Runnable task, long delayTicks, long periodTicks) {
         BukkitTask t = plugin.getServer().getScheduler().runTaskTimer(plugin, task, delayTicks, periodTicks);
         tasks.add(t);
-        return new BukkitScheduledTask(t);
+        return wrap(t);
     }
 
     @Override
     public ScheduledTask runLocationTimer(Location location, Runnable task, long delayTicks, long periodTicks) {
         BukkitTask t = plugin.getServer().getScheduler().runTaskTimer(plugin, task, delayTicks, periodTicks);
         tasks.add(t);
-        return new BukkitScheduledTask(t);
+        return wrap(t);
     }
 
     @Override
@@ -50,15 +50,18 @@ public class BukkitSchedulerAdapter implements SchedulerAdapter {
         tasks.clear();
     }
 
-    private record BukkitScheduledTask(BukkitTask task) implements ScheduledTask {
-        @Override
-        public void cancel() {
-            task.cancel();
-        }
+    private ScheduledTask wrap(BukkitTask t) {
+        return new ScheduledTask() {
+            @Override
+            public void cancel() {
+                t.cancel();
+                tasks.remove(t); // prune immediately so the list doesn't grow unbounded
+            }
 
-        @Override
-        public boolean isCancelled() {
-            return task.isCancelled();
-        }
+            @Override
+            public boolean isCancelled() {
+                return t.isCancelled();
+            }
+        };
     }
 }

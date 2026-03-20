@@ -1,5 +1,6 @@
 # SplineShot Messages
-# All messages support MiniMessage format: https://docs.advntr.dev/minimessage/format.html
+# Uses MiniMessage format: https://docs.advntr.dev/minimessage/format.html
+# Placeholders use <tag> syntax. Available per message are noted inline.
 
 prefix: '<gray>[<gradient:#4facfe:#00f2fe>SplineShot</gradient>]</gray> '
 
@@ -13,15 +14,19 @@ cinematic:
   not-found: '<red>Cinematic <yellow><id></yellow> not found.'
   already-exists: '<red>Cinematic <yellow><id></yellow> already exists.'
   started: '<green>Cinematic <yellow><id></yellow> started.'
+  started-for: '<green>Started cinematic <yellow><id></yellow> for <white><player></white>.'
   stopped: '<green>Cinematic stopped.'
-  already-playing: '<red>A cinematic is already playing for this player.'
-  not-playing: '<red>No cinematic is currently playing for this player.'
+  stopped-for: '<green>Stopped cinematic for <white><player></white>.'
+  already-playing: '<red>A cinematic is already playing for you.'
+  already-playing-other: '<red>A cinematic is already playing for <yellow><player></yellow>.'
+  not-playing: '<red>No cinematic is currently playing for you.'
+  not-playing-other: '<red>No cinematic is currently playing for <yellow><player></yellow>.'
   created: '<green>Cinematic <yellow><id></yellow> created.'
   deleted: '<green>Cinematic <yellow><id></yellow> deleted.'
   saved: '<green>Cinematic <yellow><id></yellow> saved.'
   none: '<yellow>No cinematics found.'
   set-success: '<green>Set <yellow><option></yellow> = <white><value></white> on <yellow><id></yellow>.'
-  set-invalid-option: '<red>Unknown option <yellow><option></yellow>. Valid options: interpolation, duration, show-players, show-cinematic-player, close-loop, loop.'
+  set-invalid-option: '<red>Unknown option <yellow><option></yellow>. Valid: interpolation, duration, show-players, show-cinematic-player, show-npc-to-others, close-loop, loop.'
   set-invalid-value: '<red>Invalid value <yellow><value></yellow> for option <yellow><option></yellow>.'
 
 keyframe:

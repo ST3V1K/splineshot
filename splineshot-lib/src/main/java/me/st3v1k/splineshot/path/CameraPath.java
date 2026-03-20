@@ -18,6 +18,12 @@ public class CameraPath {
     /** Whether a fake NPC of the cinematic player is shown. Only applies if showPlayers is true. */
     private final boolean showCinematicPlayer;
     /**
+     * Whether the fake NPC representing the cinematic player is also visible to other online players.
+     * When false (default) only the viewer sees their own NPC body; other players see the real
+     * player entity disappear into spectator mode as normal.
+     */
+    private final boolean showNpcToOthers;
+    /**
      * When true the runtime points array has the first keyframe appended as an
      * extra last point, so the spline curves smoothly back to the start position.
      * The stored keyframe list is never modified.

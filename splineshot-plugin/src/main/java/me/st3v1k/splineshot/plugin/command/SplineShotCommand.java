@@ -35,7 +35,7 @@ public final class SplineShotCommand {
     /** Cinematic-level config option names. */
     private static final Set<String> OPTIONS = Set.of(
             "interpolation", "duration", "show-players", "show-cinematic-player",
-            "close-loop", "loop"
+            "show-npc-to-others", "close-loop", "loop"
     );
 
     /** Per-keyframe settable option names. */
@@ -71,8 +71,8 @@ public final class SplineShotCommand {
         String option = ctx.getOrDefault("option", "");
         return switch (option) {
             case "interpolation" -> List.of("CATMULL_ROM", "BEZIER", "HERMITE", "LINEAR");
-            case "duration"      -> List.of("100", "200", "400");
-            case "show-players", "show-cinematic-player", "close-loop", "loop" ->
+            case "duration" -> List.of("100", "200", "400");
+            case "show-players", "show-cinematic-player", "show-npc-to-others", "close-loop", "loop" ->
                     List.of("true", "false");
             default -> List.of();
         };
@@ -87,8 +87,8 @@ public final class SplineShotCommand {
     public List<String> suggestKeyframeOptionValues(CommandContext<CommandSender> ctx, String input) {
         String option = ctx.getOrDefault("option", "");
         return switch (option) {
-            case "interpolation"  -> List.of("CATMULL_ROM", "BEZIER", "HERMITE", "LINEAR", "inherit");
-            case "tick"           -> List.of("20", "50", "100");
+            case "interpolation" -> List.of("CATMULL_ROM", "BEZIER", "HERMITE", "LINEAR", "inherit");
+            case "tick" -> List.of("20", "50", "100");
             case "x", "y", "z", "yaw", "pitch" -> List.of("here");
             case "position", "rotation", "transform" -> List.of("here");
             case "show-players", "show-cinematic-player" -> List.of("true", "false", "inherit");
@@ -109,9 +109,11 @@ public final class SplineShotCommand {
     @CommandDescription("Show SplineShot help")
     @Permission("splineshot.use")
     public void onHelp(CommandSender sender) {
-        sender.sendMessage(plugin.getMessageParser().getPrefix());
+        plugin.sendMessage(sender, plugin.getMessageParser().getPrefix());
         sender.sendMessage("  /splineshot play <id>");
+        sender.sendMessage("  /splineshot play <id> <player>");
         sender.sendMessage("  /splineshot stop");
+        sender.sendMessage("  /splineshot stop <player>");
         sender.sendMessage("  /splineshot create <id>");
         sender.sendMessage("  /splineshot delete <id>");
         sender.sendMessage("  /splineshot addkeyframe <id>");
@@ -133,15 +135,15 @@ public final class SplineShotCommand {
     @Permission("splineshot.use")
     public void onPlay(Player sender, @Argument(value = "id", suggestions = "cinematic-ids") String id) {
         if (plugin.getCinematicManager().isPlaying(sender)) {
-            sender.sendMessage(plugin.getMessageParser().parse("cinematic.already-playing"));
+            plugin.getMessageParser().send(sender, "cinematic.already-playing");
             return;
         }
         if (plugin.getCinematicStorage().load(id).isEmpty()) {
-            sender.sendMessage(plugin.getMessageParser().parse("cinematic.not-found", Map.of("id", id)));
+            plugin.getMessageParser().send(sender, "cinematic.not-found", Map.of("id", id));
             return;
         }
         plugin.getCinematicManager().play(sender, id);
-        sender.sendMessage(plugin.getMessageParser().parse("cinematic.started", Map.of("id", id)));
+        plugin.getMessageParser().send(sender, "cinematic.started", Map.of("id", id));
     }
 
     @Command("splineshot|ss|cam stop")
@@ -149,11 +151,47 @@ public final class SplineShotCommand {
     @Permission("splineshot.use")
     public void onStop(Player sender) {
         if (!plugin.getCinematicManager().isPlaying(sender)) {
-            sender.sendMessage(plugin.getMessageParser().parse("cinematic.not-playing"));
+            plugin.getMessageParser().send(sender, "cinematic.not-playing");
             return;
         }
         plugin.getCinematicManager().stop(sender);
-        sender.sendMessage(plugin.getMessageParser().parse("cinematic.stopped"));
+        plugin.getMessageParser().send(sender, "cinematic.stopped");
+    }
+
+    @Command("splineshot|ss|cam play <id> <player>")
+    @CommandDescription("Play a cinematic for another player")
+    @Permission("splineshot.admin")
+    public void onPlayFor(CommandSender sender,
+                          @Argument(value = "id", suggestions = "cinematic-ids") String id,
+                          @Argument("player") Player target) {
+        if (plugin.getCinematicManager().isPlaying(target)) {
+            plugin.getMessageParser().send(sender, "cinematic.already-playing-other",
+                    Map.of("player", target.getName()));
+            return;
+        }
+        if (plugin.getCinematicStorage().load(id).isEmpty()) {
+            plugin.getMessageParser().send(sender, "cinematic.not-found", Map.of("id", id));
+            return;
+        }
+        plugin.getCinematicManager().play(target, id);
+        plugin.getMessageParser().send(sender, "cinematic.started-for",
+                Map.of("id", id, "player", target.getName()));
+        plugin.getMessageParser().send(target, "cinematic.started", Map.of("id", id));
+    }
+
+    @Command("splineshot|ss|cam stop <player>")
+    @CommandDescription("Stop the cinematic playing for another player")
+    @Permission("splineshot.admin")
+    public void onStopFor(CommandSender sender, @Argument("player") Player target) {
+        if (!plugin.getCinematicManager().isPlaying(target)) {
+            plugin.getMessageParser().send(sender, "cinematic.not-playing-other",
+                    Map.of("player", target.getName()));
+            return;
+        }
+        plugin.getCinematicManager().stop(target);
+        plugin.getMessageParser().send(sender, "cinematic.stopped-for",
+                Map.of("player", target.getName()));
+        plugin.getMessageParser().send(target, "cinematic.stopped");
     }
 
     // ── CRUD ─────────────────────────────────────────────────────────────────────
@@ -163,7 +201,7 @@ public final class SplineShotCommand {
     @Permission("splineshot.admin")
     public void onCreate(CommandSender sender, @Argument("id") String id) {
         if (plugin.getCinematicStorage().load(id).isPresent()) {
-            sender.sendMessage(plugin.getMessageParser().parse("cinematic.already-exists", Map.of("id", id)));
+            plugin.getMessageParser().send(sender, "cinematic.already-exists", Map.of("id", id));
             return;
         }
         CameraPath empty = new CinematicBuilder()
@@ -171,11 +209,12 @@ public final class SplineShotCommand {
                 .duration(plugin.getConfigManager().getDefaultDuration())
                 .showPlayers(plugin.getConfigManager().isDefaultShowPlayers())
                 .showCinematicPlayer(plugin.getConfigManager().isDefaultShowCinematicPlayer())
+                .showNpcToOthers(plugin.getConfigManager().isDefaultShowNpcToOthers())
                 .closeLoop(plugin.getConfigManager().isDefaultCloseLoop())
                 .loop(plugin.getConfigManager().isDefaultLoop())
                 .build();
         plugin.getCinematicStorage().save(id, empty);
-        sender.sendMessage(plugin.getMessageParser().parse("cinematic.created", Map.of("id", id)));
+        plugin.getMessageParser().send(sender, "cinematic.created", Map.of("id", id));
     }
 
     @Command("splineshot|ss|cam delete <id>")
@@ -184,10 +223,10 @@ public final class SplineShotCommand {
     public void onDelete(CommandSender sender,
                          @Argument(value = "id", suggestions = "cinematic-ids") String id) {
         if (!plugin.getCinematicStorage().delete(id)) {
-            sender.sendMessage(plugin.getMessageParser().parse("cinematic.not-found", Map.of("id", id)));
+            plugin.getMessageParser().send(sender, "cinematic.not-found", Map.of("id", id));
             return;
         }
-        sender.sendMessage(plugin.getMessageParser().parse("cinematic.deleted", Map.of("id", id)));
+        plugin.getMessageParser().send(sender, "cinematic.deleted", Map.of("id", id));
     }
 
     @Command("splineshot|ss|cam addkeyframe <id>")
@@ -219,9 +258,8 @@ public final class SplineShotCommand {
             );
 
             plugin.getCinematicStorage().save(id, copyWith(existing).addKeyframe(kf).build());
-            sender.sendMessage(plugin.getMessageParser().parse("keyframe.added"));
-        }, () -> sender.sendMessage(
-                plugin.getMessageParser().parse("cinematic.not-found", Map.of("id", id))));
+            plugin.getMessageParser().send(sender, "keyframe.added");
+        }, () -> plugin.getMessageParser().send(sender, "cinematic.not-found", Map.of("id", id)));
     }
 
     @Command("splineshot|ss|cam removekeyframe <id> <index>")
@@ -233,10 +271,9 @@ public final class SplineShotCommand {
         plugin.getCinematicStorage().load(id).ifPresentOrElse(existing -> {
             List<Keyframe> kfs = existing.getKeyframes();
             if (index < 0 || index >= kfs.size()) {
-                sender.sendMessage(plugin.getMessageParser().parse(
-                        "keyframe.out-of-range",
+                plugin.getMessageParser().send(sender, "keyframe.out-of-range",
                         Map.of("index", String.valueOf(index),
-                                "max", String.valueOf(Math.max(0, kfs.size() - 1)))));
+                                "max", String.valueOf(Math.max(0, kfs.size() - 1))));
                 return;
             }
             List<Keyframe> newKfs = new ArrayList<>(kfs);
@@ -246,14 +283,14 @@ public final class SplineShotCommand {
                     .duration(existing.getDurationTicks())
                     .showPlayers(existing.isShowPlayers())
                     .showCinematicPlayer(existing.isShowCinematicPlayer())
+                    .showNpcToOthers(existing.isShowNpcToOthers())
                     .closeLoop(existing.isCloseLoop())
                     .loop(existing.isLoop());
             newKfs.forEach(freshBuilder::addKeyframe);
             plugin.getCinematicStorage().save(id, freshBuilder.build());
-            sender.sendMessage(plugin.getMessageParser().parse(
-                    "keyframe.removed", Map.of("index", String.valueOf(index))));
-        }, () -> sender.sendMessage(
-                plugin.getMessageParser().parse("cinematic.not-found", Map.of("id", id))));
+            plugin.getMessageParser().send(sender, "keyframe.removed",
+                    Map.of("index", String.valueOf(index)));
+        }, () -> plugin.getMessageParser().send(sender, "cinematic.not-found", Map.of("id", id)));
     }
 
     // ── Keyframe list / set ───────────────────────────────────────────────────────
@@ -266,10 +303,10 @@ public final class SplineShotCommand {
         plugin.getCinematicStorage().load(id).ifPresentOrElse(path -> {
             List<Keyframe> kfs = path.getKeyframes();
             if (kfs.isEmpty()) {
-                sender.sendMessage(plugin.getMessageParser().parse("keyframe.none"));
+                plugin.getMessageParser().send(sender, "keyframe.none");
                 return;
             }
-            sender.sendMessage(Component.text()
+            plugin.sendMessage(sender, Component.text()
                     .append(plugin.getMessageParser().getPrefix())
                     .append(Component.text(id + " — " + kfs.size() + " keyframe(s)",
                             NamedTextColor.YELLOW))
@@ -297,10 +334,9 @@ public final class SplineShotCommand {
                     line.append(Component.text("  show-cinematic-player=" + kf.showCinematicPlayer(),
                             NamedTextColor.YELLOW));
                 }
-                sender.sendMessage(line.build());
+                plugin.sendMessage(sender, line.build());
             }
-        }, () -> sender.sendMessage(
-                plugin.getMessageParser().parse("cinematic.not-found", Map.of("id", id))));
+        }, () -> plugin.getMessageParser().send(sender, "cinematic.not-found", Map.of("id", id)));
     }
 
     @Command("splineshot|ss|cam setkeyframe <id> <index> <option> <value>")
@@ -313,34 +349,30 @@ public final class SplineShotCommand {
                               @Argument(value = "value", suggestions = "keyframe-option-values") String value) {
 
         if (!KEYFRAME_OPTIONS.contains(option.toLowerCase())) {
-            sender.sendMessage(plugin.getMessageParser().parse(
-                    "keyframe.set-invalid-option", Map.of("option", option)));
+            plugin.getMessageParser().send(sender, "keyframe.set-invalid-option",
+                    Map.of("option", option));
             return;
         }
 
-        // "here" is only valid for position/rotation options and requires a Player sender
         boolean isPlayerOption = PLAYER_REQUIRED_OPTIONS.contains(option.toLowerCase());
         if (isPlayerOption && !(sender instanceof Player)) {
-            sender.sendMessage(plugin.getMessageParser().parse("general.player-only"));
+            plugin.getMessageParser().send(sender, "general.player-only");
             return;
         }
-        // position/rotation/transform only accept "here" — they set multiple fields at once
         boolean isBulkOption = Set.of("position", "rotation", "transform").contains(option.toLowerCase());
         if (isBulkOption && !value.equalsIgnoreCase("here")) {
-            sender.sendMessage(plugin.getMessageParser().parse(
-                    "keyframe.set-invalid-value",
+            plugin.getMessageParser().send(sender, "keyframe.set-invalid-value",
                     Map.of("option", option, "value", value,
-                            "reason", "use 'here' to snap to your current location")));
+                            "reason", "use 'here' to snap to your current location"));
             return;
         }
 
         plugin.getCinematicStorage().load(id).ifPresentOrElse(existing -> {
             List<Keyframe> kfs = existing.getKeyframes();
             if (index < 0 || index >= kfs.size()) {
-                sender.sendMessage(plugin.getMessageParser().parse(
-                        "keyframe.out-of-range",
+                plugin.getMessageParser().send(sender, "keyframe.out-of-range",
                         Map.of("index", String.valueOf(index),
-                                "max", String.valueOf(kfs.size() - 1))));
+                                "max", String.valueOf(kfs.size() - 1)));
                 return;
             }
 
@@ -432,9 +464,8 @@ public final class SplineShotCommand {
                     default -> throw new IllegalArgumentException("Unknown option: " + option);
                 };
             } catch (IllegalArgumentException e) {
-                sender.sendMessage(plugin.getMessageParser().parse(
-                        "keyframe.set-invalid-value",
-                        Map.of("option", option, "value", value, "reason", e.getMessage())));
+                plugin.getMessageParser().send(sender, "keyframe.set-invalid-value",
+                        Map.of("option", option, "value", value, "reason", e.getMessage()));
                 return;
             }
 
@@ -445,15 +476,16 @@ public final class SplineShotCommand {
                     .duration(existing.getDurationTicks())
                     .showPlayers(existing.isShowPlayers())
                     .showCinematicPlayer(existing.isShowCinematicPlayer())
+                    .showNpcToOthers(existing.isShowNpcToOthers())
                     .closeLoop(existing.isCloseLoop())
                     .loop(existing.isLoop());
             newKfs.forEach(freshBuilder::addKeyframe);
             plugin.getCinematicStorage().save(id, freshBuilder.build());
 
             String displayValue = switch (option.toLowerCase()) {
-                case "position"  -> String.format("here (%.3f, %.3f, %.3f)",
+                case "position" -> String.format("here (%.3f, %.3f, %.3f)",
                         updated.x(), updated.y(), updated.z());
-                case "rotation"  -> String.format("here (yaw=%.2f, pitch=%.2f)",
+                case "rotation" -> String.format("here (yaw=%.2f, pitch=%.2f)",
                         updated.yaw(), updated.pitch());
                 case "transform" -> String.format("here (%.3f, %.3f, %.3f, yaw=%.2f, pitch=%.2f)",
                         updated.x(), updated.y(), updated.z(), updated.yaw(), updated.pitch());
@@ -461,11 +493,9 @@ public final class SplineShotCommand {
                         ? value + " (" + formatPositionValue(option, updated) + ")"
                         : value;
             };
-            sender.sendMessage(plugin.getMessageParser().parse(
-                    "keyframe.set-success",
-                    Map.of("index", String.valueOf(index), "option", option, "value", displayValue)));
-        }, () -> sender.sendMessage(
-                plugin.getMessageParser().parse("cinematic.not-found", Map.of("id", id))));
+            plugin.getMessageParser().send(sender, "keyframe.set-success",
+                    Map.of("index", String.valueOf(index), "option", option, "value", displayValue));
+        }, () -> plugin.getMessageParser().send(sender, "cinematic.not-found", Map.of("id", id)));
     }
 
     // ── Info / set ───────────────────────────────────────────────────────────────
@@ -476,21 +506,21 @@ public final class SplineShotCommand {
     public void onInfo(CommandSender sender,
                        @Argument(value = "id", suggestions = "cinematic-ids") String id) {
         plugin.getCinematicStorage().load(id).ifPresentOrElse(path -> {
-            sender.sendMessage(Component.text()
+            plugin.sendMessage(sender, Component.text()
                     .append(plugin.getMessageParser().getPrefix())
                     .append(Component.text(id, NamedTextColor.YELLOW)
                             .decorate(TextDecoration.BOLD))
                     .build());
-            sendInfoLine(sender, "interpolation",         CinematicSerializer.interpolatorName(path.getInterpolator()));
-            sendInfoLine(sender, "duration",              path.getDurationTicks() + " ticks (" +
+            sendInfoLine(sender, "interpolation", CinematicSerializer.interpolatorName(path.getInterpolator()));
+            sendInfoLine(sender, "duration", path.getDurationTicks() + " ticks (" +
                     String.format("%.1f", path.getDurationTicks() / 20.0) + "s)");
-            sendInfoLine(sender, "keyframes",             String.valueOf(path.getKeyframes().size()));
-            sendInfoLine(sender, "show-players",          String.valueOf(path.isShowPlayers()));
+            sendInfoLine(sender, "keyframes", String.valueOf(path.getKeyframes().size()));
+            sendInfoLine(sender, "show-players", String.valueOf(path.isShowPlayers()));
             sendInfoLine(sender, "show-cinematic-player", String.valueOf(path.isShowCinematicPlayer()));
-            sendInfoLine(sender, "close-loop",            String.valueOf(path.isCloseLoop()));
-            sendInfoLine(sender, "loop",                  String.valueOf(path.isLoop()));
-        }, () -> sender.sendMessage(
-                plugin.getMessageParser().parse("cinematic.not-found", Map.of("id", id))));
+            sendInfoLine(sender, "show-npc-to-others", String.valueOf(path.isShowNpcToOthers()));
+            sendInfoLine(sender, "close-loop", String.valueOf(path.isCloseLoop()));
+            sendInfoLine(sender, "loop", String.valueOf(path.isLoop()));
+        }, () -> plugin.getMessageParser().send(sender, "cinematic.not-found", Map.of("id", id)));
     }
 
     @Command("splineshot|ss|cam set <id> <option> <value>")
@@ -502,8 +532,8 @@ public final class SplineShotCommand {
                       @Argument(value = "value", suggestions = "cinematic-option-values") String value) {
 
         if (!OPTIONS.contains(option.toLowerCase())) {
-            sender.sendMessage(plugin.getMessageParser().parse(
-                    "cinematic.set-invalid-option", Map.of("option", option)));
+            plugin.getMessageParser().send(sender, "cinematic.set-invalid-option",
+                    Map.of("option", option));
             return;
         }
 
@@ -511,25 +541,23 @@ public final class SplineShotCommand {
             CinematicBuilder builder = copyWith(existing);
             try {
                 switch (option.toLowerCase()) {
-                    case "interpolation"         -> builder.interpolator(interpolatorFromName(value));
-                    case "duration"              -> builder.duration(Long.parseLong(value));
-                    case "show-players"          -> builder.showPlayers(parseBoolean(value));
+                    case "interpolation" -> builder.interpolator(interpolatorFromName(value));
+                    case "duration" -> builder.duration(Long.parseLong(value));
+                    case "show-players" -> builder.showPlayers(parseBoolean(value));
                     case "show-cinematic-player" -> builder.showCinematicPlayer(parseBoolean(value));
-                    case "close-loop"            -> builder.closeLoop(parseBoolean(value));
-                    case "loop"                  -> builder.loop(parseBoolean(value));
+                    case "show-npc-to-others" -> builder.showNpcToOthers(parseBoolean(value));
+                    case "close-loop" -> builder.closeLoop(parseBoolean(value));
+                    case "loop" -> builder.loop(parseBoolean(value));
                 }
             } catch (IllegalArgumentException e) {
-                sender.sendMessage(plugin.getMessageParser().parse(
-                        "cinematic.set-invalid-value",
-                        Map.of("option", option, "value", value)));
+                plugin.getMessageParser().send(sender, "cinematic.set-invalid-value",
+                        Map.of("option", option, "value", value));
                 return;
             }
             plugin.getCinematicStorage().save(id, builder.build());
-            sender.sendMessage(plugin.getMessageParser().parse(
-                    "cinematic.set-success",
-                    Map.of("id", id, "option", option, "value", value)));
-        }, () -> sender.sendMessage(
-                plugin.getMessageParser().parse("cinematic.not-found", Map.of("id", id))));
+            plugin.getMessageParser().send(sender, "cinematic.set-success",
+                    Map.of("id", id, "option", option, "value", value));
+        }, () -> plugin.getMessageParser().send(sender, "cinematic.not-found", Map.of("id", id)));
     }
 
     // ── Visualize ────────────────────────────────────────────────────────────────
@@ -541,8 +569,7 @@ public final class SplineShotCommand {
                             @Argument(value = "id", suggestions = "cinematic-ids") String id) {
         plugin.getCinematicStorage().load(id).ifPresentOrElse(path -> {
             if (path.getKeyframes().isEmpty()) {
-                sender.sendMessage(plugin.getMessageParser().parse(
-                        "visualizer.no-keyframes", Map.of("id", id)));
+                plugin.getMessageParser().send(sender, "visualizer.no-keyframes", Map.of("id", id));
                 return;
             }
 
@@ -554,10 +581,8 @@ public final class SplineShotCommand {
             visualizers.put(uuid, viz);
             viz.start();
 
-            sender.sendMessage(plugin.getMessageParser().parse(
-                    "visualizer.started", Map.of("id", id)));
-        }, () -> sender.sendMessage(
-                plugin.getMessageParser().parse("cinematic.not-found", Map.of("id", id))));
+            plugin.getMessageParser().send(sender, "visualizer.started", Map.of("id", id));
+        }, () -> plugin.getMessageParser().send(sender, "cinematic.not-found", Map.of("id", id)));
     }
 
     @Command("splineshot|ss|cam stopvisualize")
@@ -566,11 +591,11 @@ public final class SplineShotCommand {
     public void onStopVisualize(Player sender) {
         PathVisualizer viz = visualizers.remove(sender.getUniqueId());
         if (viz == null || !viz.isRunning()) {
-            sender.sendMessage(plugin.getMessageParser().parse("visualizer.not-running"));
+            plugin.getMessageParser().send(sender, "visualizer.not-running");
             return;
         }
         viz.stop();
-        sender.sendMessage(plugin.getMessageParser().parse("visualizer.stopped"));
+        plugin.getMessageParser().send(sender, "visualizer.stopped");
     }
 
     // ── List / reload ────────────────────────────────────────────────────────────
@@ -581,10 +606,10 @@ public final class SplineShotCommand {
     public void onList(CommandSender sender) {
         var ids = plugin.getCinematicStorage().list();
         if (ids.isEmpty()) {
-            sender.sendMessage(plugin.getMessageParser().parse("cinematic.none"));
+            plugin.getMessageParser().send(sender, "cinematic.none");
             return;
         }
-        sender.sendMessage(plugin.getMessageParser().getPrefix());
+        plugin.sendMessage(sender, plugin.getMessageParser().getPrefix());
         ids.forEach(id -> sender.sendMessage("  - " + id));
     }
 
@@ -595,23 +620,19 @@ public final class SplineShotCommand {
         plugin.getConfigManager().reload();
         plugin.getMessageParser().reload();
         plugin.getCinematicStorage().reload();
-        sender.sendMessage(plugin.getMessageParser().parse("general.reload"));
+        plugin.getMessageParser().send(sender, "general.reload");
     }
 
     // ── Helpers ──────────────────────────────────────────────────────────────────
 
-    /**
-     * Returns a short human-readable representation of the resolved value for a position/rotation
-     * option on a keyframe — used when the player typed "here" to show what it resolved to.
-     */
     private static String formatPositionValue(String option, Keyframe kf) {
         return switch (option.toLowerCase()) {
-            case "x"     -> String.format("%.3f", kf.x());
-            case "y"     -> String.format("%.3f", kf.y());
-            case "z"     -> String.format("%.3f", kf.z());
-            case "yaw"   -> String.format("%.2f", kf.yaw());
+            case "x" -> String.format("%.3f", kf.x());
+            case "y" -> String.format("%.3f", kf.y());
+            case "z" -> String.format("%.3f", kf.z());
+            case "yaw" -> String.format("%.2f", kf.yaw());
             case "pitch" -> String.format("%.2f", kf.pitch());
-            default      -> "?";
+            default -> "?";
         };
     }
 
@@ -626,6 +647,7 @@ public final class SplineShotCommand {
                 .duration(path.getDurationTicks())
                 .showPlayers(path.isShowPlayers())
                 .showCinematicPlayer(path.isShowCinematicPlayer())
+                .showNpcToOthers(path.isShowNpcToOthers())
                 .closeLoop(path.isCloseLoop())
                 .loop(path.isLoop());
         path.getKeyframes().forEach(b::addKeyframe);
@@ -633,7 +655,7 @@ public final class SplineShotCommand {
     }
 
     private void sendInfoLine(CommandSender sender, String key, String value) {
-        sender.sendMessage(Component.text()
+        plugin.sendMessage(sender, Component.text()
                 .append(Component.text("  " + key + ": ", NamedTextColor.GRAY))
                 .append(Component.text(value, NamedTextColor.WHITE))
                 .build());
@@ -645,10 +667,6 @@ public final class SplineShotCommand {
         throw new IllegalArgumentException("Expected true or false, got: " + value);
     }
 
-    /**
-     * Parses {@code "true"}/{@code "false"} as {@link Boolean}, or {@code "inherit"}
-     * as {@code null} (removes the per-keyframe override, falling back to the path default).
-     */
     private static Boolean parseBooleanOrInherit(String value) {
         if (value.equalsIgnoreCase("inherit")) return null;
         if (value.equalsIgnoreCase("true")) return true;
@@ -656,9 +674,6 @@ public final class SplineShotCommand {
         throw new IllegalArgumentException("Expected true, false, or inherit, got: " + value);
     }
 
-    /**
-     * Parses an interpolator name, or {@code "inherit"} as {@code null} (removes override).
-     */
     private static Interpolator parseInterpolatorOrInherit(String value) {
         if (value.equalsIgnoreCase("inherit")) return null;
         return interpolatorFromName(value);
@@ -666,9 +681,9 @@ public final class SplineShotCommand {
 
     private static Interpolator interpolatorFromName(String name) {
         return switch (name.toUpperCase()) {
-            case "BEZIER"      -> new BezierInterpolator();
-            case "HERMITE"     -> new HermiteInterpolator();
-            case "LINEAR"      -> new LinearInterpolator();
+            case "BEZIER" -> new BezierInterpolator();
+            case "HERMITE" -> new HermiteInterpolator();
+            case "LINEAR" -> new LinearInterpolator();
             case "CATMULL_ROM" -> new CatmullRomInterpolator();
             default -> throw new IllegalArgumentException("Unknown interpolation: " + name);
         };

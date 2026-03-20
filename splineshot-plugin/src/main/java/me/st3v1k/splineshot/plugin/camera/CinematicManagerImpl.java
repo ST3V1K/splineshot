@@ -5,6 +5,7 @@ import me.st3v1k.splineshot.api.cinematic.ActiveCinematic;
 import me.st3v1k.splineshot.api.cinematic.CinematicManager;
 import me.st3v1k.splineshot.api.event.CinematicStartEvent;
 import me.st3v1k.splineshot.api.event.CinematicStopEvent;
+import me.st3v1k.splineshot.keyframe.Keyframe;
 import me.st3v1k.splineshot.path.CameraPath;
 import me.st3v1k.splineshot.plugin.SplineShotPlugin;
 import me.st3v1k.splineshot.plugin.npc.CinematicNpc;
@@ -49,39 +50,39 @@ public class CinematicManagerImpl implements CinematicManager {
 
         player.setGameMode(GameMode.SPECTATOR);
 
+        // Hide HUD — clears title area and action bar via BukkitAudiences
+        if (plugin.getConfigManager().isHideHud()) {
+            plugin.hideHud(player);
+        }
+
         // Resolve initial visibility: kf[0] overrides take precedence over path defaults.
-        List<me.st3v1k.splineshot.keyframe.Keyframe> keyframes = path.getKeyframes();
+        List<Keyframe> keyframes = path.getKeyframes();
         boolean initialShowPlayers = path.isShowPlayers();
         boolean initialShowCinematicPlayer = path.isShowCinematicPlayer();
         if (!keyframes.isEmpty()) {
-            me.st3v1k.splineshot.keyframe.Keyframe kf0 = keyframes.get(0);
+            Keyframe kf0 = keyframes.get(0);
             if (kf0.showPlayers() != null) initialShowPlayers = kf0.showPlayers();
             if (kf0.showCinematicPlayer() != null) initialShowCinematicPlayer = kf0.showCinematicPlayer();
         }
 
-        // Hide all other players if the resolved initial setting says so
+        // Hide all other players from the cinematic player if the flag says so
         if (!initialShowPlayers) {
             for (Player other : plugin.getServer().getOnlinePlayers()) {
-                if (!other.equals(player)) {
-                    player.hidePlayer(plugin, other);
-                }
+                if (!other.equals(player)) player.hidePlayer(plugin, other);
             }
         }
 
-        // Spawn NPC of the cinematic player if both resolved flags allow it
+        // Spawn NPC — only when both showPlayers and showCinematicPlayer allow it
         if (initialShowPlayers && initialShowCinematicPlayer) {
-            Location npcLocation = savedLocations.get(player.getUniqueId());
-            CinematicNpc npc = new CinematicNpc(player,
-                    CinematicNpc.generateEntityId(), UUID.randomUUID());
+            Location npcLoc = savedLocations.get(player.getUniqueId());
+            CinematicNpc npc = new CinematicNpc(player, CinematicNpc.generateEntityId(), UUID.randomUUID());
             npcs.put(player.getUniqueId(), npc);
-            npc.spawn(npcLocation);
+            npc.spawn(npcLoc, path.isShowNpcToOthers());
         }
 
         activeCinematics.put(player.getUniqueId(), active);
 
-        // Build the NPC visibility callback for mid-cinematic showCinematicPlayer overrides.
-        // show=true  → spawn a fresh NPC at the saved location
-        // show=false → remove the current NPC (if any)
+        // NPC visibility callback for mid-cinematic showCinematicPlayer keyframe overrides
         Consumer<Boolean> npcCallback = show -> {
             CinematicNpc existing = npcs.get(player.getUniqueId());
             if (show) {
@@ -91,12 +92,12 @@ public class CinematicManagerImpl implements CinematicManager {
                         CinematicNpc fresh = new CinematicNpc(player,
                                 CinematicNpc.generateEntityId(), UUID.randomUUID());
                         npcs.put(player.getUniqueId(), fresh);
-                        fresh.spawn(npcLoc);
+                        fresh.spawn(npcLoc, path.isShowNpcToOthers());
                     }
                 }
             } else {
                 if (existing != null) {
-                    existing.remove();
+                    existing.remove(path.isShowNpcToOthers());
                     npcs.remove(player.getUniqueId());
                 }
             }
@@ -127,13 +128,11 @@ public class CinematicManagerImpl implements CinematicManager {
         if (engine != null) engine.stop();
 
         CinematicNpc npc = npcs.remove(uuid);
-        if (npc != null) npc.remove();
+        if (npc != null) npc.remove(active.getPath().isShowNpcToOthers());
 
-        // Restore visibility of all players
+        // Restore visibility of all players to the cinematic player
         for (Player other : plugin.getServer().getOnlinePlayers()) {
-            if (!other.equals(player)) {
-                player.showPlayer(plugin, other);
-            }
+            if (!other.equals(player)) player.showPlayer(plugin, other);
         }
 
         plugin.getServer().getPluginManager().callEvent(
@@ -142,10 +141,14 @@ public class CinematicManagerImpl implements CinematicManager {
         if (plugin.getConfigManager().isRestoreGamemode()) {
             GameMode saved = savedGameModes.remove(uuid);
             if (saved != null) player.setGameMode(saved);
+        } else {
+            savedGameModes.remove(uuid);
         }
         if (plugin.getConfigManager().isRestorePosition()) {
             Location saved = savedLocations.remove(uuid);
             if (saved != null) plugin.getSchedulerAdapter().teleport(player, saved);
+        } else {
+            savedLocations.remove(uuid);
         }
     }
 
@@ -160,8 +163,25 @@ public class CinematicManagerImpl implements CinematicManager {
     }
 
     public void handlePlayerQuit(Player player) {
-        if (isPlaying(player)) {
-            stopInternal(player, CinematicStopEvent.Reason.PLAYER_QUIT);
+        if (isPlaying(player)) stopInternal(player, CinematicStopEvent.Reason.PLAYER_QUIT);
+    }
+
+    /**
+     * Called when a new player joins while a cinematic with {@code showNpcToOthers=true} is
+     * running. Sends the NPC spawn packet to the joining player for each active cinematic.
+     */
+    public void handlePlayerJoin(Player joiningPlayer) {
+        for (Map.Entry<UUID, ActiveCinematicImpl> entry : activeCinematics.entrySet()) {
+            CameraPath path = entry.getValue().getPath();
+            if (!path.isShowNpcToOthers()) continue;
+
+            CinematicNpc npc = npcs.get(entry.getKey());
+            if (npc == null) continue;
+
+            Location npcLoc = savedLocations.get(entry.getKey());
+            if (npcLoc == null) continue;
+
+            npc.spawnForLateJoin(joiningPlayer, npcLoc);
         }
     }
 }

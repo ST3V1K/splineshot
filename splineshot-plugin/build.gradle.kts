@@ -9,7 +9,10 @@ dependencies {
     implementation(project(":splineshot-api"))
 
     paperweight.paperDevBundle("${property("paper_version")}")
-    implementation("net.kyori:adventure-text-minimessage:4.26.1")
+
+    // Adventure — shaded for Spigot support; adventure-platform-bukkit bridges to
+    // Paper's native Adventure at runtime so Component types don't conflict.
+    implementation("net.kyori:adventure-platform-bukkit:4.3.4")
 
     implementation("org.incendo:cloud-paper:2.0.0-beta.14")
     implementation("org.incendo:cloud-annotations:2.0.0")
@@ -34,7 +37,6 @@ tasks {
     }
     runServer {
         minecraftVersion("1.21.11")
-
         downloadPlugins {
             modrinth("packetevents", "2.11.2+spigot")
         }
@@ -43,9 +45,7 @@ tasks {
 
 runPaper.folia.registerTask {
     minecraftVersion("1.21.11")
-
     downloadPlugins {
         modrinth("packetevents", "2.11.2+spigot")
     }
 }
-
