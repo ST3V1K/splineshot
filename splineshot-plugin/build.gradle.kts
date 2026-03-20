@@ -11,6 +11,10 @@ dependencies {
     paperweight.paperDevBundle("${property("paper_version")}")
     implementation("net.kyori:adventure-text-minimessage:4.26.1")
 
+    implementation("org.incendo:cloud-paper:2.0.0-beta.14")
+    implementation("org.incendo:cloud-annotations:2.0.0")
+    annotationProcessor("org.incendo:cloud-annotations:2.0.0")
+
     compileOnly("org.projectlombok:lombok:1.18.44")
     annotationProcessor("org.projectlombok:lombok:1.18.44")
 }
@@ -25,6 +29,7 @@ tasks {
     shadowJar {
         archiveClassifier.set("")
         relocate("me.st3v1k.splineshot.lib", "me.st3v1k.splineshot.plugin.lib")
+        relocate("org.incendo.cloud", "me.st3v1k.splineshot.plugin.cloud")
     }
     runServer {
         minecraftVersion("1.21.11")

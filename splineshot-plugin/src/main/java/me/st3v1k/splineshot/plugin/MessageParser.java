@@ -1,6 +1,5 @@
 package me.st3v1k.splineshot.plugin;
 
-import lombok.Getter;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.minimessage.MiniMessage;
 import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
@@ -17,7 +16,6 @@ public final class MessageParser {
 
     private final SplineShotPlugin plugin;
     private FileConfiguration messages;
-    @Getter
     private String prefix;
 
     public MessageParser(SplineShotPlugin plugin) {
@@ -83,5 +81,9 @@ public final class MessageParser {
                 .map(e -> Placeholder.parsed(e.getKey(), e.getValue()))
                 .toArray(TagResolver[]::new);
         return TagResolver.resolver(resolvers);
+    }
+
+    public Component getPrefix() {
+        return MINI_MESSAGE.deserialize(prefix);
     }
 }

@@ -10,7 +10,9 @@ website: https://github.com/ST3V1K/splineshot
 commands:
   splineshot:
     description: SplineShot main command
-    aliases: [ ss, cam ]
+    aliases:
+      - ss
+      - cam
     usage: /splineshot <subcommand>
     permission: splineshot.use
 
