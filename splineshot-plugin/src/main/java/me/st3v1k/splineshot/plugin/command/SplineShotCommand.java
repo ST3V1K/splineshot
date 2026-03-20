@@ -4,6 +4,8 @@ import me.st3v1k.splineshot.api.builder.CinematicBuilder;
 import me.st3v1k.splineshot.keyframe.Keyframe;
 import me.st3v1k.splineshot.path.CameraPath;
 import me.st3v1k.splineshot.plugin.SplineShotPlugin;
+import me.st3v1k.splineshot.plugin.visualizer.PathVisualizer;
+import org.bukkit.Location;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 import org.incendo.cloud.annotations.Argument;
@@ -15,10 +17,16 @@ import org.incendo.cloud.context.CommandContext;
 
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 
+@SuppressWarnings("unused")
 public final class SplineShotCommand {
 
     private final SplineShotPlugin plugin = SplineShotPlugin.getInstance();
+
+    /** Tracks active path visualizations keyed by player UUID. */
+    private final Map<UUID, PathVisualizer> visualizers = new ConcurrentHashMap<>();
 
     @Suggestions("cinematic-ids")
     public List<String> suggestCinematicIds(CommandContext<CommandSender> ctx, String input) {
@@ -44,6 +52,45 @@ public final class SplineShotCommand {
         sender.sendMessage("  /splineshot addkeyframe <id>");
         sender.sendMessage("  /splineshot list");
         sender.sendMessage("  /splineshot reload");
+    }
+
+    @Command("splineshot|ss|cam visualize <id>")
+    @CommandDescription("Visualize a cinematic's keyframes and spline path with particles (10 s)")
+    @Permission("splineshot.use")
+    public void onVisualize(Player sender, @Argument(value = "id", suggestions = "cinematic-ids") String id) {
+        plugin.getCinematicStorage().load(id).ifPresentOrElse(path -> {
+            if (path.getKeyframes().isEmpty()) {
+                sender.sendMessage(plugin.getMessageParser().parse(
+                        "visualizer.no-keyframes", Map.of("id", id)));
+                return;
+            }
+
+            // Cancel any existing visualizer for this player before starting a new one
+            UUID uuid = sender.getUniqueId();
+            PathVisualizer existing = visualizers.remove(uuid);
+            if (existing != null) existing.stop();
+
+            PathVisualizer viz = new PathVisualizer(plugin, sender, path);
+            visualizers.put(uuid, viz);
+            viz.start();
+
+            sender.sendMessage(plugin.getMessageParser().parse(
+                    "visualizer.started", Map.of("id", id)));
+        }, () -> sender.sendMessage(
+                plugin.getMessageParser().parse("cinematic.not-found", Map.of("id", id))));
+    }
+
+    @Command("splineshot|ss|cam stopvisualize")
+    @CommandDescription("Stop an active path visualization")
+    @Permission("splineshot.use")
+    public void onStopVisualize(Player sender) {
+        PathVisualizer viz = visualizers.remove(sender.getUniqueId());
+        if (viz == null || !viz.isRunning()) {
+            sender.sendMessage(plugin.getMessageParser().parse("visualizer.not-running"));
+            return;
+        }
+        viz.stop();
+        sender.sendMessage(plugin.getMessageParser().parse("visualizer.stopped"));
     }
 
     @Command("splineshot|ss|cam play <id>")
@@ -93,8 +140,7 @@ public final class SplineShotCommand {
     @Command("splineshot|ss|cam delete <id>")
     @CommandDescription("Delete an existing cinematic")
     @Permission("splineshot.admin")
-    public void onDelete(CommandSender sender,
-                         @Argument(value = "id", suggestions = "cinematic-ids") String id) {
+    public void onDelete(CommandSender sender, @Argument(value = "id", suggestions = "cinematic-ids") String id) {
         if (!plugin.getCinematicStorage().delete(id)) {
             sender.sendMessage(plugin.getMessageParser().parse("cinematic.not-found", Map.of("id", id)));
             return;
@@ -105,15 +151,15 @@ public final class SplineShotCommand {
     @Command("splineshot|ss|cam addkeyframe <id>")
     @CommandDescription("Add a keyframe at your current position to a cinematic")
     @Permission("splineshot.admin")
-    public void onAddKeyframe(Player sender,
-                              @Argument(value = "id", suggestions = "cinematic-ids") String id) {
+    public void onAddKeyframe(Player sender, @Argument(value = "id", suggestions = "cinematic-ids") String id) {
         plugin.getCinematicStorage().load(id).ifPresentOrElse(existing -> {
+            Location location = sender.getEyeLocation();
             Keyframe kf = new Keyframe(
-                    sender.getLocation().getX(),
-                    sender.getLocation().getY(),
-                    sender.getLocation().getZ(),
-                    sender.getLocation().getYaw(),
-                    sender.getLocation().getPitch(),
+                    location.getX(),
+                    location.getY(),
+                    location.getZ(),
+                    location.getYaw(),
+                    location.getPitch(),
                     0L
             );
             // Rebuild path with the new keyframe appended

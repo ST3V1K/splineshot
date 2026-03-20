@@ -25,3 +25,9 @@ keyframe:
   added: '<green>Keyframe added at your current position.'
   removed: '<green>Keyframe <yellow><index></yellow> removed.'
   none: '<red>This cinematic has no keyframes.'
+
+visualizer:
+  started: '<green>Visualizing <yellow><id></yellow> — <gray>blue→purple</gray> = path, <gold>gold</gold> = keyframes, <red>red</red> = look direction. Auto-stops in 10s.'
+  stopped: '<green>Visualization stopped.'
+  not-running: '<red>No visualization is currently running.'
+  no-keyframes: '<red>Cinematic <yellow><id></yellow> has no keyframes to visualize.'
