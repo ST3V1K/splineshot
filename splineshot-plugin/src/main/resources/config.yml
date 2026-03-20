@@ -20,6 +20,12 @@ defaults:
   show-players: true
   # Whether a fake NPC of the cinematic player is shown (only if show-players is true)
   show-cinematic-player: true
+  # Whether to append the first keyframe as a hidden last point so the spline
+  # curves smoothly back to the start. Does not store an extra keyframe on disk.
+  close-loop: false
+  # Whether the cinematic restarts indefinitely instead of ending.
+  # Combine with close-loop for a seamless looping shot.
+  loop: false
 
 camera:
   # How many ticks the display entity interpolates over (controls client-side smoothness)

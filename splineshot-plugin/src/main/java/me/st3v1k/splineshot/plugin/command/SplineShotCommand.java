@@ -20,7 +20,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-@SuppressWarnings("unused")
 public final class SplineShotCommand {
 
     private final SplineShotPlugin plugin = SplineShotPlugin.getInstance();
@@ -134,6 +133,8 @@ public final class SplineShotCommand {
         CameraPath empty = new CinematicBuilder()
                 .interpolator(plugin.getConfigManager().createDefaultInterpolator())
                 .duration(plugin.getConfigManager().getDefaultDuration())
+                .closeLoop(plugin.getConfigManager().isDefaultCloseLoop())
+                .loop(plugin.getConfigManager().isDefaultLoop())
                 .build();
         plugin.getCinematicStorage().save(id, empty);
         sender.sendMessage(plugin.getMessageParser().parse("cinematic.created", Map.of("id", id)));
@@ -185,7 +186,9 @@ public final class SplineShotCommand {
             // Rebuild path with the new keyframe appended
             CinematicBuilder builder = new CinematicBuilder()
                     .interpolator(existing.getInterpolator())
-                    .duration(existing.getDurationTicks());
+                    .duration(existing.getDurationTicks())
+                    .closeLoop(existing.isCloseLoop())
+                    .loop(existing.isLoop());
             existing.getKeyframes().forEach(builder::addKeyframe);
             builder.addKeyframe(kf);
             plugin.getCinematicStorage().save(id, builder.build());

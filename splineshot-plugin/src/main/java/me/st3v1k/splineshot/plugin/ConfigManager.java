@@ -1,5 +1,6 @@
 package me.st3v1k.splineshot.plugin;
 
+import lombok.Getter;
 import me.st3v1k.splineshot.interpolation.BezierInterpolator;
 import me.st3v1k.splineshot.interpolation.CatmullRomInterpolator;
 import me.st3v1k.splineshot.interpolation.HermiteInterpolator;
@@ -13,14 +14,26 @@ public final class ConfigManager {
 
     // Defaults
     private String defaultInterpolation;
+    @Getter
     private long defaultDuration;
+    @Getter
     private boolean restorePosition;
+    @Getter
     private boolean restoreGamemode;
+    @Getter
     private GameMode cinematicGamemode;
+    @Getter
     private boolean hideHud;
+    @Getter
     private int interpolationDuration;
+    @Getter
     private boolean defaultShowPlayers;
+    @Getter
     private boolean defaultShowCinematicPlayer;
+    @Getter
+    private boolean defaultCloseLoop;
+    @Getter
+    private boolean defaultLoop;
 
     public ConfigManager(SplineShotPlugin plugin) {
         this.plugin = plugin;
@@ -39,6 +52,8 @@ public final class ConfigManager {
         defaultShowPlayers = cfg.getBoolean("defaults.show-players", true);
         defaultShowCinematicPlayer = cfg.getBoolean("defaults.show-cinematic-player", true);
         hideHud = cfg.getBoolean("defaults.hide-hud", true);
+        defaultCloseLoop = cfg.getBoolean("defaults.close-loop", false);
+        defaultLoop = cfg.getBoolean("defaults.loop", false);
 
         String gmStr = cfg.getString("defaults.cinematic-gamemode", "SPECTATOR");
         try {
@@ -56,37 +71,5 @@ public final class ConfigManager {
             case "LINEAR" -> new LinearInterpolator();
             default -> new CatmullRomInterpolator();
         };
-    }
-
-    public long getDefaultDuration() {
-        return defaultDuration;
-    }
-
-    public boolean isRestorePosition() {
-        return restorePosition;
-    }
-
-    public boolean isRestoreGamemode() {
-        return restoreGamemode;
-    }
-
-    public GameMode getCinematicGamemode() {
-        return cinematicGamemode;
-    }
-
-    public boolean isHideHud() {
-        return hideHud;
-    }
-
-    public int getInterpolationDuration() {
-        return interpolationDuration;
-    }
-
-    public boolean isDefaultShowPlayers() {
-        return defaultShowPlayers;
-    }
-
-    public boolean isDefaultShowCinematicPlayer() {
-        return defaultShowCinematicPlayer;
     }
 }

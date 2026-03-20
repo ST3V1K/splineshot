@@ -165,26 +165,15 @@ public class PathVisualizer {
         List<Keyframe> keyframes = path.getKeyframes();
         if (keyframes.isEmpty()) return;
 
-        // Build point matrix once
-        double[][] points = new double[keyframes.size()][5];
-        for (int i = 0; i < keyframes.size(); i++) {
-            Keyframe kf = keyframes.get(i);
-            points[i] = new double[]{kf.x(), kf.y(), kf.z(), kf.yaw(), kf.pitch()};
-        }
-        // Unwrap yaw (index 3) — same fix as CameraEngine to ensure the visualizer
-        // reflects the actual interpolated rotation, not the raw wrapped values.
-        for (int i = 1; i < points.length; i++) {
-            double delta = points[i][3] - points[i - 1][3];
-            while (delta > 180.0) delta -= 360.0;
-            while (delta < -180.0) delta += 360.0;
-            points[i][3] = points[i - 1][3] + delta;
-        }
+        // Delegate all point-matrix construction (yaw unwrap + close-loop phantoms) to CameraPath.
+        // remapProgress maps t∈[0,1] into the correct sub-range of the extended array.
+        double[][] points = path.buildPoints();
 
         // ── Spline curve with blue→purple gradient ────────────────────────────
         pathSamples = new ArrayList<>(PATH_SAMPLES + 1);
         for (int i = 0; i <= PATH_SAMPLES; i++) {
             double t = (double) i / PATH_SAMPLES;
-            double[] pos = path.getInterpolator().interpolate(points, t);
+            double[] pos = path.getInterpolator().interpolate(points, path.remapProgress(t));
             pathSamples.add(new PathSample(
                     new Location(world, pos[0], pos[1], pos[2]),
                     gradientDust(t)));
@@ -211,7 +200,7 @@ public class PathVisualizer {
 
         for (int i = 1; i <= PATH_SAMPLES; i++) {
             double t = (double) i / PATH_SAMPLES;
-            double[] pos = path.getInterpolator().interpolate(points, t);
+            double[] pos = path.getInterpolator().interpolate(points, path.remapProgress(t));
 
             double dx = pos[0] - prevPos[0];
             double dy = pos[1] - prevPos[1];

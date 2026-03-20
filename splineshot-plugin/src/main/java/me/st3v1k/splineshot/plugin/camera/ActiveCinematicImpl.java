@@ -20,6 +20,11 @@ public class ActiveCinematicImpl implements ActiveCinematic {
         elapsedTicks++;
     }
 
+    /** Resets progress to zero so CameraEngine can restart the cinematic for looping. */
+    public void resetForLoop() {
+        elapsedTicks = 0;
+    }
+
     public boolean isFinished() {
         return elapsedTicks >= path.getDurationTicks();
     }

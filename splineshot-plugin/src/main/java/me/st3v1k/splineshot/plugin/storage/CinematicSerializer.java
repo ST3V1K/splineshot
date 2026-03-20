@@ -24,6 +24,8 @@ public final class CinematicSerializer {
         config.set("duration-ticks", path.getDurationTicks());
         config.set("show-players", path.isShowPlayers());
         config.set("show-cinematic-player", path.isShowCinematicPlayer());
+        config.set("close-loop", path.isCloseLoop());
+        config.set("loop", path.isLoop());
 
         // Store each keyframe as a nested section: keyframes.0.x, keyframes.0.y, ...
         // This round-trips correctly through YamlConfiguration.loadConfiguration()
@@ -74,7 +76,10 @@ public final class CinematicSerializer {
         }
         boolean showPlayers = config.getBoolean("show-players", true);
         boolean showCinematicPlayer = config.getBoolean("show-cinematic-player", true);
-        return new CameraPath(keyframes, interpolator, durationTicks, showPlayers, showCinematicPlayer);
+        boolean closeLoop = config.getBoolean("close-loop", false);
+        boolean loop = config.getBoolean("loop", false);
+        return new CameraPath(keyframes, interpolator, durationTicks,
+                showPlayers, showCinematicPlayer, closeLoop, loop);
     }
 
     private static String interpolatorName(Interpolator interpolator) {

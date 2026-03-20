@@ -13,6 +13,8 @@ public class CinematicBuilder {
     private long durationTicks = 100L;
     private boolean showPlayers = true;
     private boolean showCinematicPlayer = true;
+    private boolean closeLoop = false;
+    private boolean loop = false;
 
     public CinematicBuilder addKeyframe(Keyframe keyframe) {
         keyframes.add(keyframe);
@@ -39,7 +41,20 @@ public class CinematicBuilder {
         return this;
     }
 
+    /** Append a copy of the first keyframe as the last point at runtime so the path closes smoothly. */
+    public CinematicBuilder closeLoop(boolean closeLoop) {
+        this.closeLoop = closeLoop;
+        return this;
+    }
+
+    /** Restart from the beginning instead of ending. Combine with closeLoop for a seamless loop. */
+    public CinematicBuilder loop(boolean loop) {
+        this.loop = loop;
+        return this;
+    }
+
     public CameraPath build() {
-        return new CameraPath(List.copyOf(keyframes), interpolator, durationTicks, showPlayers, showCinematicPlayer);
+        return new CameraPath(List.copyOf(keyframes), interpolator, durationTicks,
+                showPlayers, showCinematicPlayer, closeLoop, loop);
     }
 }
