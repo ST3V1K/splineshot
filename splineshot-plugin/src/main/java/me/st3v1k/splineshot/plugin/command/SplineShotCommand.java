@@ -9,6 +9,7 @@ import me.st3v1k.splineshot.interpolation.LinearInterpolator;
 import me.st3v1k.splineshot.keyframe.Keyframe;
 import me.st3v1k.splineshot.path.CameraPath;
 import me.st3v1k.splineshot.plugin.SplineShotPlugin;
+import me.st3v1k.splineshot.plugin.storage.CinematicSerializer;
 import me.st3v1k.splineshot.plugin.visualizer.PathVisualizer;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
@@ -22,6 +23,7 @@ import org.incendo.cloud.annotations.Permission;
 import org.incendo.cloud.annotations.suggestion.Suggestions;
 import org.incendo.cloud.context.CommandContext;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -30,10 +32,15 @@ import java.util.UUID;
 
 public final class SplineShotCommand {
 
-    /** Cinematic config option names, used for tab-complete and validation. */
+    /** Cinematic-level config option names. */
     private static final Set<String> OPTIONS = Set.of(
             "interpolation", "duration", "show-players", "show-cinematic-player",
             "close-loop", "loop"
+    );
+
+    /** Per-keyframe settable option names. */
+    private static final Set<String> KEYFRAME_OPTIONS = Set.of(
+            "tick", "interpolation", "show-players", "show-cinematic-player"
     );
 
     private final SplineShotPlugin plugin = SplineShotPlugin.getInstance();
@@ -57,9 +64,25 @@ public final class SplineShotCommand {
         String option = ctx.getOrDefault("option", "");
         return switch (option) {
             case "interpolation" -> List.of("CATMULL_ROM", "BEZIER", "HERMITE", "LINEAR");
-            case "duration" -> List.of("100", "200", "400");
+            case "duration"      -> List.of("100", "200", "400");
             case "show-players", "show-cinematic-player", "close-loop", "loop" ->
                     List.of("true", "false");
+            default -> List.of();
+        };
+    }
+
+    @Suggestions("keyframe-options")
+    public List<String> suggestKeyframeOptions(CommandContext<CommandSender> ctx, String input) {
+        return List.copyOf(KEYFRAME_OPTIONS);
+    }
+
+    @Suggestions("keyframe-option-values")
+    public List<String> suggestKeyframeOptionValues(CommandContext<CommandSender> ctx, String input) {
+        String option = ctx.getOrDefault("option", "");
+        return switch (option) {
+            case "interpolation"  -> List.of("CATMULL_ROM", "BEZIER", "HERMITE", "LINEAR", "inherit");
+            case "tick"           -> List.of("20", "50", "100");
+            case "show-players", "show-cinematic-player" -> List.of("true", "false", "inherit");
             default -> List.of();
         };
     }
@@ -83,6 +106,8 @@ public final class SplineShotCommand {
         sender.sendMessage("  /splineshot create <id>");
         sender.sendMessage("  /splineshot delete <id>");
         sender.sendMessage("  /splineshot addkeyframe <id>");
+        sender.sendMessage("  /splineshot keyframes <id>");
+        sender.sendMessage("  /splineshot setkeyframe <id> <index> <option> <value>");
         sender.sendMessage("  /splineshot info <id>");
         sender.sendMessage("  /splineshot set <id> <option> <value>");
         sender.sendMessage("  /splineshot visualize <id>");
@@ -189,6 +214,143 @@ public final class SplineShotCommand {
                 plugin.getMessageParser().parse("cinematic.not-found", Map.of("id", id))));
     }
 
+    // ── Keyframe list / set ───────────────────────────────────────────────────────
+
+    @Command("splineshot|ss|cam keyframes <id>")
+    @CommandDescription("List all keyframes in a cinematic with their overrides")
+    @Permission("splineshot.use")
+    public void onKeyframes(CommandSender sender,
+                            @Argument(value = "id", suggestions = "cinematic-ids") String id) {
+        plugin.getCinematicStorage().load(id).ifPresentOrElse(path -> {
+            List<Keyframe> kfs = path.getKeyframes();
+            if (kfs.isEmpty()) {
+                sender.sendMessage(plugin.getMessageParser().parse("keyframe.none"));
+                return;
+            }
+            sender.sendMessage(Component.text()
+                    .append(plugin.getMessageParser().getPrefix())
+                    .append(Component.text(id + " — " + kfs.size() + " keyframe(s)",
+                            NamedTextColor.YELLOW))
+                    .build());
+            for (int i = 0; i < kfs.size(); i++) {
+                Keyframe kf = kfs.get(i);
+                var line = Component.text()
+                        .append(Component.text("  #" + i + " ", NamedTextColor.GOLD))
+                        .append(Component.text(
+                                String.format("x=%.1f y=%.1f z=%.1f yaw=%.1f pitch=%.1f",
+                                        kf.x(), kf.y(), kf.z(), kf.yaw(), kf.pitch()),
+                                NamedTextColor.WHITE));
+                if (path.hasCustomTiming()) {
+                    line.append(Component.text("  tick=" + kf.tickOffset(), NamedTextColor.AQUA));
+                }
+                if (kf.interpolation() != null) {
+                    line.append(Component.text(
+                            "  interp=" + CinematicSerializer.interpolatorName(kf.interpolation()),
+                            NamedTextColor.GREEN));
+                }
+                if (kf.showPlayers() != null) {
+                    line.append(Component.text("  show-players=" + kf.showPlayers(), NamedTextColor.YELLOW));
+                }
+                if (kf.showCinematicPlayer() != null) {
+                    line.append(Component.text("  show-cinematic-player=" + kf.showCinematicPlayer(),
+                            NamedTextColor.YELLOW));
+                }
+                sender.sendMessage(line.build());
+            }
+        }, () -> sender.sendMessage(
+                plugin.getMessageParser().parse("cinematic.not-found", Map.of("id", id))));
+    }
+
+    @Command("splineshot|ss|cam setkeyframe <id> <index> <option> <value>")
+    @CommandDescription("Set a per-keyframe option (tick, interpolation, show-players, show-cinematic-player)")
+    @Permission("splineshot.admin")
+    public void onSetKeyframe(CommandSender sender,
+                              @Argument(value = "id", suggestions = "cinematic-ids") String id,
+                              @Argument("index") int index,
+                              @Argument(value = "option", suggestions = "keyframe-options") String option,
+                              @Argument(value = "value", suggestions = "keyframe-option-values") String value) {
+
+        if (!KEYFRAME_OPTIONS.contains(option.toLowerCase())) {
+            sender.sendMessage(plugin.getMessageParser().parse(
+                    "keyframe.set-invalid-option", Map.of("option", option)));
+            return;
+        }
+
+        plugin.getCinematicStorage().load(id).ifPresentOrElse(existing -> {
+            List<Keyframe> kfs = existing.getKeyframes();
+            if (index < 0 || index >= kfs.size()) {
+                sender.sendMessage(plugin.getMessageParser().parse(
+                        "keyframe.out-of-range",
+                        Map.of("index", String.valueOf(index),
+                                "max", String.valueOf(kfs.size() - 1))));
+                return;
+            }
+
+            Keyframe old = kfs.get(index);
+            Keyframe updated;
+            try {
+                updated = switch (option.toLowerCase()) {
+                    case "tick" -> {
+                        long tick = Long.parseLong(value);
+                        if (tick < 0)
+                            throw new IllegalArgumentException("tick must be >= 0");
+                        if (index == 0 && tick != 0)
+                            throw new IllegalArgumentException("the first keyframe must always have tick=0");
+                        if (index > 0 && tick < kfs.get(index - 1).tickOffset())
+                            throw new IllegalArgumentException(
+                                    "tick must be >= previous keyframe tick (" +
+                                            kfs.get(index - 1).tickOffset() + ")");
+                        if (index < kfs.size() - 1 && kfs.get(index + 1).tickOffset() != 0
+                                && tick > kfs.get(index + 1).tickOffset())
+                            throw new IllegalArgumentException(
+                                    "tick must be <= next keyframe tick (" +
+                                            kfs.get(index + 1).tickOffset() + ")");
+                        if (tick > existing.getDurationTicks())
+                            throw new IllegalArgumentException(
+                                    "tick must be <= cinematic duration (" +
+                                            existing.getDurationTicks() + ")");
+                        yield new Keyframe(old.x(), old.y(), old.z(), old.yaw(), old.pitch(),
+                                tick, old.interpolation(), old.showPlayers(), old.showCinematicPlayer());
+                    }
+                    case "interpolation" -> new Keyframe(old.x(), old.y(), old.z(), old.yaw(), old.pitch(),
+                            old.tickOffset(), parseInterpolatorOrInherit(value),
+                            old.showPlayers(), old.showCinematicPlayer());
+                    case "show-players" -> new Keyframe(old.x(), old.y(), old.z(), old.yaw(), old.pitch(),
+                            old.tickOffset(), old.interpolation(),
+                            parseBooleanOrInherit(value), old.showCinematicPlayer());
+                    case "show-cinematic-player" -> new Keyframe(old.x(), old.y(), old.z(), old.yaw(),
+                            old.pitch(), old.tickOffset(), old.interpolation(),
+                            old.showPlayers(), parseBooleanOrInherit(value));
+                    default -> throw new IllegalArgumentException("Unknown option: " + option);
+                };
+            } catch (IllegalArgumentException e) {
+                sender.sendMessage(plugin.getMessageParser().parse(
+                        "keyframe.set-invalid-value",
+                        Map.of("option", option, "value", value, "reason", e.getMessage())));
+                return;
+            }
+
+            List<Keyframe> newKfs = new ArrayList<>(kfs);
+            newKfs.set(index, updated);
+            CinematicBuilder builder = copyWith(existing);
+            // copyWith adds keyframes from existing; rebuild with the new list instead
+            CinematicBuilder freshBuilder = new CinematicBuilder()
+                    .interpolator(existing.getInterpolator())
+                    .duration(existing.getDurationTicks())
+                    .showPlayers(existing.isShowPlayers())
+                    .showCinematicPlayer(existing.isShowCinematicPlayer())
+                    .closeLoop(existing.isCloseLoop())
+                    .loop(existing.isLoop());
+            newKfs.forEach(freshBuilder::addKeyframe);
+            plugin.getCinematicStorage().save(id, freshBuilder.build());
+
+            sender.sendMessage(plugin.getMessageParser().parse(
+                    "keyframe.set-success",
+                    Map.of("index", String.valueOf(index), "option", option, "value", value)));
+        }, () -> sender.sendMessage(
+                plugin.getMessageParser().parse("cinematic.not-found", Map.of("id", id))));
+    }
+
     // ── Info / set ───────────────────────────────────────────────────────────────
 
     @Command("splineshot|ss|cam info <id>")
@@ -202,7 +364,7 @@ public final class SplineShotCommand {
                     .append(Component.text(id, NamedTextColor.YELLOW)
                             .decorate(TextDecoration.BOLD))
                     .build());
-            sendInfoLine(sender, "interpolation",         interpolatorName(path.getInterpolator()));
+            sendInfoLine(sender, "interpolation",         CinematicSerializer.interpolatorName(path.getInterpolator()));
             sendInfoLine(sender, "duration",              path.getDurationTicks() + " ticks (" +
                     String.format("%.1f", path.getDurationTicks() / 20.0) + "s)");
             sendInfoLine(sender, "keyframes",             String.valueOf(path.getKeyframes().size()));
@@ -232,12 +394,12 @@ public final class SplineShotCommand {
             CinematicBuilder builder = copyWith(existing);
             try {
                 switch (option.toLowerCase()) {
-                    case "interpolation"          -> builder.interpolator(interpolatorFromName(value));
-                    case "duration"               -> builder.duration(Long.parseLong(value));
-                    case "show-players"           -> builder.showPlayers(parseBoolean(value));
-                    case "show-cinematic-player"  -> builder.showCinematicPlayer(parseBoolean(value));
-                    case "close-loop"             -> builder.closeLoop(parseBoolean(value));
-                    case "loop"                   -> builder.loop(parseBoolean(value));
+                    case "interpolation"         -> builder.interpolator(interpolatorFromName(value));
+                    case "duration"              -> builder.duration(Long.parseLong(value));
+                    case "show-players"          -> builder.showPlayers(parseBoolean(value));
+                    case "show-cinematic-player" -> builder.showCinematicPlayer(parseBoolean(value));
+                    case "close-loop"            -> builder.closeLoop(parseBoolean(value));
+                    case "loop"                  -> builder.loop(parseBoolean(value));
                 }
             } catch (IllegalArgumentException e) {
                 sender.sendMessage(plugin.getMessageParser().parse(
@@ -351,20 +513,30 @@ public final class SplineShotCommand {
         throw new IllegalArgumentException("Expected true or false, got: " + value);
     }
 
-    private static String interpolatorName(Interpolator interpolator) {
-        return switch (interpolator) {
-            case CatmullRomInterpolator ignored -> "CATMULL_ROM";
-            case BezierInterpolator ignored -> "BEZIER";
-            case HermiteInterpolator ignored -> "HERMITE";
-            default -> "LINEAR";
-        };
+    /**
+     * Parses {@code "true"}/{@code "false"} as {@link Boolean}, or {@code "inherit"}
+     * as {@code null} (removes the per-keyframe override, falling back to the path default).
+     */
+    private static Boolean parseBooleanOrInherit(String value) {
+        if (value.equalsIgnoreCase("inherit")) return null;
+        if (value.equalsIgnoreCase("true")) return true;
+        if (value.equalsIgnoreCase("false")) return false;
+        throw new IllegalArgumentException("Expected true, false, or inherit, got: " + value);
+    }
+
+    /**
+     * Parses an interpolator name, or {@code "inherit"} as {@code null} (removes override).
+     */
+    private static Interpolator parseInterpolatorOrInherit(String value) {
+        if (value.equalsIgnoreCase("inherit")) return null;
+        return interpolatorFromName(value);
     }
 
     private static Interpolator interpolatorFromName(String name) {
         return switch (name.toUpperCase()) {
-            case "BEZIER" -> new BezierInterpolator();
-            case "HERMITE" -> new HermiteInterpolator();
-            case "LINEAR" -> new LinearInterpolator();
+            case "BEZIER"      -> new BezierInterpolator();
+            case "HERMITE"     -> new HermiteInterpolator();
+            case "LINEAR"      -> new LinearInterpolator();
             case "CATMULL_ROM" -> new CatmullRomInterpolator();
             default -> throw new IllegalArgumentException("Unknown interpolation: " + name);
         };

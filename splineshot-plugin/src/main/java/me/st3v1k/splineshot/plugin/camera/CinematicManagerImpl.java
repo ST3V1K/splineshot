@@ -13,9 +13,11 @@ import org.bukkit.Location;
 import org.bukkit.entity.Player;
 
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Consumer;
 
 @RequiredArgsConstructor
 public class CinematicManagerImpl implements CinematicManager {
@@ -47,8 +49,18 @@ public class CinematicManagerImpl implements CinematicManager {
 
         player.setGameMode(GameMode.SPECTATOR);
 
-        // Hide all other players if show-players is false
-        if (!path.isShowPlayers()) {
+        // Resolve initial visibility: kf[0] overrides take precedence over path defaults.
+        List<me.st3v1k.splineshot.keyframe.Keyframe> keyframes = path.getKeyframes();
+        boolean initialShowPlayers = path.isShowPlayers();
+        boolean initialShowCinematicPlayer = path.isShowCinematicPlayer();
+        if (!keyframes.isEmpty()) {
+            me.st3v1k.splineshot.keyframe.Keyframe kf0 = keyframes.get(0);
+            if (kf0.showPlayers() != null) initialShowPlayers = kf0.showPlayers();
+            if (kf0.showCinematicPlayer() != null) initialShowCinematicPlayer = kf0.showCinematicPlayer();
+        }
+
+        // Hide all other players if the resolved initial setting says so
+        if (!initialShowPlayers) {
             for (Player other : plugin.getServer().getOnlinePlayers()) {
                 if (!other.equals(player)) {
                     player.hidePlayer(plugin, other);
@@ -56,8 +68,8 @@ public class CinematicManagerImpl implements CinematicManager {
             }
         }
 
-        // Spawn NPC of the cinematic player if both flags allow it
-        if (path.isShowPlayers() && path.isShowCinematicPlayer()) {
+        // Spawn NPC of the cinematic player if both resolved flags allow it
+        if (initialShowPlayers && initialShowCinematicPlayer) {
             Location npcLocation = savedLocations.get(player.getUniqueId());
             CinematicNpc npc = new CinematicNpc(player,
                     CinematicNpc.generateEntityId(), UUID.randomUUID());
@@ -67,8 +79,32 @@ public class CinematicManagerImpl implements CinematicManager {
 
         activeCinematics.put(player.getUniqueId(), active);
 
+        // Build the NPC visibility callback for mid-cinematic showCinematicPlayer overrides.
+        // show=true  → spawn a fresh NPC at the saved location
+        // show=false → remove the current NPC (if any)
+        Consumer<Boolean> npcCallback = show -> {
+            CinematicNpc existing = npcs.get(player.getUniqueId());
+            if (show) {
+                if (existing == null) {
+                    Location npcLoc = savedLocations.get(player.getUniqueId());
+                    if (npcLoc != null) {
+                        CinematicNpc fresh = new CinematicNpc(player,
+                                CinematicNpc.generateEntityId(), UUID.randomUUID());
+                        npcs.put(player.getUniqueId(), fresh);
+                        fresh.spawn(npcLoc);
+                    }
+                }
+            } else {
+                if (existing != null) {
+                    existing.remove();
+                    npcs.remove(player.getUniqueId());
+                }
+            }
+        };
+
         CameraEngine engine = new CameraEngine(plugin, active,
-                () -> finishCinematic(player, CinematicStopEvent.Reason.FINISHED));
+                () -> finishCinematic(player, CinematicStopEvent.Reason.FINISHED),
+                npcCallback);
         engines.put(player.getUniqueId(), engine);
         engine.start();
     }

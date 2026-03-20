@@ -29,6 +29,8 @@ public class CameraPath {
      */
     private final boolean loop;
 
+    // ── Point matrix ─────────────────────────────────────────────────────────────
+
     /**
      * Builds the interpolation-ready point matrix for this path.
      *
@@ -43,11 +45,6 @@ public class CameraPath {
      *   index  n+1    : copy of kf[0]     ← closing point back at start
      *   index  n+2    : copy of kf[1]     ← phantom "after end" for tangents
      * </pre>
-     * The phantom entries give algorithms like CatmullRom and Hermite the
-     * neighbouring points they need to compute correct tangents at the seam,
-     * so the first and last keyframes interpolate with the same quality as
-     * every interior segment.  Use {@link #remapProgress(double)} to map a
-     * [0, 1] progress value to the correct sub-range of this extended array.
      */
     public double[][] buildPoints() {
         int n = keyframes.size();
@@ -59,21 +56,18 @@ public class CameraPath {
 
         double[][] points;
         if (closeLoop && n >= 2) {
-            // [kf[n-1], kf[0], kf[1], ..., kf[n-1], kf[0], kf[1]]
-            //   0         1      2    ...    n         n+1    n+2
             points = new double[n + 3][5];
-            points[0] = raw[n - 1].clone();          // phantom pre
+            points[0] = raw[n - 1].clone();
             for (int i = 0; i < n; i++) {
                 points[i + 1] = raw[i].clone();
             }
-            points[n + 1] = raw[0].clone();          // closing point (= start)
-            points[n + 2] = raw[1 % n].clone();      // phantom post
+            points[n + 1] = raw[0].clone();
+            points[n + 2] = raw[1 % n].clone();
         } else {
             points = raw;
         }
 
         // Unwrap yaw so every consecutive segment takes the shortest arc.
-        // Idempotent on sequences that are already normalized.
         for (int i = 1; i < points.length; i++) {
             double delta = points[i][3] - points[i - 1][3];
             while (delta > 180.0) delta -= 360.0;
@@ -89,19 +83,130 @@ public class CameraPath {
      * extended array produced by {@link #buildPoints()}.
      *
      * <p>For open paths this is the identity ({@code return t}).
-     *
-     * <p>For close-loop paths the data occupies indices 1..(n+1) inside an
-     * (n+3)-element array.  The interpolators map {@code t} via
-     * {@code scaled = t * (length − 1)}, so to land on index 1 at
-     * {@code t=0} and index {@code n+1} at {@code t=1}:
-     * <pre>
-     *   scaled = 1 + t_original × n
-     *   t_remapped = (1 + t_original × n) / (n + 2)
-     * </pre>
+     * For close-loop paths: {@code (1 + t × n) / (n + 2)}.
      */
     public double remapProgress(double t) {
         if (!closeLoop || keyframes.size() < 2) return t;
         int n = keyframes.size();
         return (1.0 + t * n) / (n + 2.0);
+    }
+
+    // ── Per-segment interpolation ─────────────────────────────────────────────────
+
+    /**
+     * Returns {@code true} if any keyframe has a non-null {@code interpolation} override,
+     * meaning per-segment interpolation is active.
+     */
+    public boolean hasCustomInterpolators() {
+        return keyframes.stream().anyMatch(kf -> kf.interpolation() != null);
+    }
+
+    /**
+     * Evaluates the path at {@code t ∈ [0, 1]}, using per-keyframe interpolation
+     * overrides when set.
+     *
+     * <p>When no keyframe has an {@code interpolation} override this is equivalent to
+     * {@code path.getInterpolator().interpolate(points, remapProgress(t))} — zero
+     * overhead compared to before.
+     *
+     * <p>When overrides are present the method:
+     * <ol>
+     *   <li>Determines which segment {@code t} falls in.</li>
+     *   <li>Selects the segment's interpolator ({@code kf[i].interpolation ?? path.interpolator}).</li>
+     *   <li>Extracts a 4-point neighbourhood from {@code points} so CatmullRom/Hermite
+     *       still receive proper tangent context.</li>
+     *   <li>Remaps the local segment progress to {@code (1 + localT) / 3} so the
+     *       interpolator evaluates the middle segment of the 4-point sub-array.</li>
+     * </ol>
+     */
+    public double[] segmentInterpolate(double t, double[][] points) {
+        if (!hasCustomInterpolators()) {
+            return interpolator.interpolate(points, remapProgress(t));
+        }
+
+        int n = keyframes.size();
+        if (n < 2) return interpolator.interpolate(points, remapProgress(t));
+
+        int numSegments = closeLoop ? n : n - 1;
+        double scaled = t * numSegments;
+        int segIdx = Math.min((int) Math.floor(scaled), numSegments - 1);
+        double localT = scaled - segIdx;
+
+        Interpolator segInterp = keyframes.get(segIdx).interpolation() != null
+                ? keyframes.get(segIdx).interpolation()
+                : interpolator;
+
+        // In the extended close-loop array the real data starts at index 1 (phantom pre at 0).
+        int dataOffset = (closeLoop && n >= 2) ? 1 : 0;
+        int p1 = dataOffset + segIdx;
+        int p2 = p1 + 1;
+        int p0 = Math.max(0, p1 - 1);
+        int p3 = Math.min(points.length - 1, p1 + 2);
+
+        double[][] neighborhood = {points[p0], points[p1], points[p2], points[p3]};
+        // Remap so the interpolator evaluates the middle segment [index 1→2] of the 4-point array.
+        double remapped = (1.0 + localT) / 3.0;
+        return segInterp.interpolate(neighborhood, remapped);
+    }
+
+    // ── Custom timing ─────────────────────────────────────────────────────────────
+
+    /**
+     * Returns {@code true} if any keyframe beyond the first has a non-zero
+     * {@code tickOffset}, enabling per-segment speed control via {@link #tickToT}.
+     */
+    public boolean hasCustomTiming() {
+        return keyframes.stream().skip(1).anyMatch(kf -> kf.tickOffset() > 0);
+    }
+
+    /**
+     * Maps {@code elapsedTicks} to an interpolation-space {@code t ∈ [0, 1]}.
+     *
+     * <p>With uniform timing (all tickOffsets 0) this is simply
+     * {@code elapsedTicks / durationTicks}.  With custom timing the animation is
+     * divided into segments; the camera moves faster or slower between individual
+     * keyframes without changing the shape of the spline.
+     */
+    public double tickToT(long elapsedTicks) {
+        int n = keyframes.size();
+        if (n < 2) return 0.0;
+        if (!hasCustomTiming()) {
+            return Math.min(1.0, (double) elapsedTicks / durationTicks);
+        }
+
+        int numSegments = closeLoop ? n : n - 1;
+        long T = Math.min(Math.max(elapsedTicks, 0), durationTicks);
+
+        for (int i = 0; i < numSegments; i++) {
+            long segStart = keyframes.get(i).tickOffset();
+            long segEnd = (i + 1 < n) ? keyframes.get(i + 1).tickOffset() : durationTicks;
+            if (segEnd == 0) segEnd = durationTicks;
+            if (T <= segEnd || i == numSegments - 1) {
+                double localT = segEnd > segStart
+                        ? (double) (T - segStart) / (segEnd - segStart)
+                        : 1.0;
+                return (i + Math.min(1.0, Math.max(0.0, localT))) / numSegments;
+            }
+        }
+        return 1.0;
+    }
+
+    /**
+     * Returns the index of the most recently entered keyframe for the given elapsed-tick
+     * position.  Used by {@code CameraEngine} to detect segment boundary crossings and
+     * apply per-keyframe overrides.
+     */
+    public int currentKeyframeIndex(long elapsedTicks) {
+        int n = keyframes.size();
+        if (n == 0) return 0;
+        if (!hasCustomTiming()) {
+            int numSegments = closeLoop ? n : Math.max(1, n - 1);
+            double progress = Math.min(1.0, (double) elapsedTicks / durationTicks);
+            return Math.min(n - 1, (int) (progress * numSegments));
+        }
+        for (int i = n - 1; i >= 0; i--) {
+            if (keyframes.get(i).tickOffset() <= elapsedTicks) return i;
+        }
+        return 0;
     }
 }

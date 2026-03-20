@@ -10,17 +10,18 @@ import org.bukkit.entity.Player;
 import org.bukkit.entity.TextDisplay;
 
 import java.util.List;
+import java.util.function.Consumer;
 
 /**
  * Drives a single player's cinematic.
  *
- * Spawns an invisible TextDisplay entity, sets the player's spectator target to it,
- * then teleports the display each tick. The client interpolates the display entity's
- * movement at its own framerate via teleport_duration — producing smooth motion
- * regardless of server TPS without any NMS.
+ * <p>Spawns an invisible TextDisplay, sets the player's spectator target to it, then
+ * teleports the display every tick. The client interpolates between positions at its own
+ * framerate via {@code teleportDuration}.
  *
- * teleport_duration is set to 3 ticks (or config value) — the client will smoothly
- * glide between each server-tick position update.
+ * <p>Per-keyframe overrides ({@code interpolation}, {@code showPlayers},
+ * {@code showCinematicPlayer}) are applied whenever the camera crosses into a new
+ * keyframe's segment — see {@link #applyKeyframeOverrides}.
  */
 @RequiredArgsConstructor
 public class CameraEngine {
@@ -28,10 +29,18 @@ public class CameraEngine {
     private final SplineShotPlugin plugin;
     private final ActiveCinematicImpl cinematic;
     private final Runnable onFinish;
+    /**
+     * Called with {@code true} to show the cinematic NPC, {@code false} to hide/remove it.
+     * Provided by {@link me.st3v1k.splineshot.plugin.camera.CinematicManagerImpl} at construction.
+     * May be {@code null} if no NPC is in use for this cinematic.
+     */
+    private final Consumer<Boolean> npcVisibilityCallback;
 
     private TextDisplay display;
     private ScheduledTask task;
     private double[][] points;
+    /** Index of the last keyframe whose segment has been entered. Used for override detection. */
+    private int lastKeyframeIndex = -1;
 
     public void start() {
         CameraPath path = cinematic.getPath();
@@ -43,7 +52,7 @@ public class CameraEngine {
         // Delegate all point-matrix construction (yaw unwrap + close-loop phantoms) to CameraPath
         points = path.buildPoints();
 
-        Location first = interpolatedLocation(0.0);
+        Location first = interpolatedLocation(path.tickToT(0));
         int interpolationDuration = plugin.getConfigManager().getInterpolationDuration();
 
         // Spawn invisible TextDisplay — client interpolates its movement at full framerate
@@ -68,9 +77,23 @@ public class CameraEngine {
         }
 
         cinematic.tick();
+        long elapsed = cinematic.getElapsedTicks();
+        CameraPath path = cinematic.getPath();
+
+        // Detect keyframe boundary crossings and apply per-keyframe overrides.
+        // lastKeyframeIndex starts at -1 so index 0 would fire, but we skip it
+        // (kf[0] was already resolved at start by CinematicManagerImpl).
+        int newIdx = path.currentKeyframeIndex(elapsed);
+        if (newIdx != lastKeyframeIndex) {
+            lastKeyframeIndex = newIdx;
+            if (newIdx > 0) {
+                applyKeyframeOverrides(path.getKeyframes().get(newIdx), path, player);
+            }
+        }
 
         if (cinematic.isFinished()) {
-            if (cinematic.getPath().isLoop()) {
+            if (path.isLoop()) {
+                lastKeyframeIndex = -1; // reset so overrides re-fire on loop restart
                 cinematic.resetForLoop();
                 return;
             }
@@ -79,15 +102,38 @@ public class CameraEngine {
             return;
         }
 
-        Location next = interpolatedLocation(cinematic.getProgress());
+        Location next = interpolatedLocation(path.tickToT(elapsed));
         plugin.getSchedulerAdapter().teleport(display, next);
+    }
+
+    /**
+     * Applies a keyframe's visibility overrides only when they are explicitly set (non-null).
+     *
+     * <p><b>Sticky semantics:</b> a null value means "don't change the current state",
+     * not "inherit the path default". This means once players are hidden they stay hidden
+     * until a later keyframe explicitly sets {@code show-players: true}, matching the
+     * intuitive expectation for cinematic tooling.
+     *
+     * <p>{@code showCinematicPlayer} spawns or removes the fake NPC via the callback
+     * provided by {@link me.st3v1k.splineshot.plugin.camera.CinematicManagerImpl}.
+     */
+    private void applyKeyframeOverrides(Keyframe kf, CameraPath path, Player viewer) {
+        boolean show = kf.showPlayers() != null ? kf.showPlayers() : path.isShowPlayers();
+        for (Player other : plugin.getServer().getOnlinePlayers()) {
+            if (other.equals(viewer)) continue;
+            if (show) viewer.showPlayer(plugin, other);
+            else viewer.hidePlayer(plugin, other);
+        }
+
+        boolean showNpc = kf.showCinematicPlayer() != null ? kf.showCinematicPlayer() : path.isShowCinematicPlayer();
+        npcVisibilityCallback.accept(showNpc);
     }
 
     private Location interpolatedLocation(double t) {
         CameraPath path = cinematic.getPath();
-        double[] pos = path.getInterpolator().interpolate(points, path.remapProgress(t));
-        // TextDisplay pivot is at its feet, but the camera renders at eye level (~1.62).
-        // Add eye height so the stored Y represents the actual camera view position.
+        // segmentInterpolate handles both the global case and per-keyframe interpolation overrides.
+        double[] pos = path.segmentInterpolate(t, points);
+        // TextDisplay pivot is at feet; camera renders at eye level (~1.62).
         double eyeHeight = cinematic.getPlayer().getEyeHeight();
         return new Location(
                 cinematic.getPlayer().getWorld(),

@@ -28,6 +28,10 @@ keyframe:
   added: '<green>Keyframe added at your current position.'
   removed: '<green>Keyframe <yellow><index></yellow> removed.'
   none: '<red>This cinematic has no keyframes.'
+  out-of-range: '<red>Index <yellow><index></yellow> is out of range (0–<max>).'
+  set-success: '<green>Keyframe <yellow>#<index></yellow>: set <yellow><option></yellow> = <white><value></white>.'
+  set-invalid-option: '<red>Unknown keyframe option <yellow><option></yellow>. Valid: tick, interpolation, show-players, show-cinematic-player.'
+  set-invalid-value: '<red>Invalid value <yellow><value></yellow> for <yellow><option></yellow>: <gray><reason></gray>.'
 
 visualizer:
   started: '<green>Visualizing <yellow><id></yellow> — <gray>blue→purple</gray> = path, <gold>gold</gold> = keyframes, <red>red</red> = look direction. Auto-stops in 10s.'

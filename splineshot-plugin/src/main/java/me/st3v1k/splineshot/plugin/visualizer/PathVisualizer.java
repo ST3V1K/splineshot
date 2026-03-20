@@ -173,7 +173,7 @@ public class PathVisualizer {
         pathSamples = new ArrayList<>(PATH_SAMPLES + 1);
         for (int i = 0; i <= PATH_SAMPLES; i++) {
             double t = (double) i / PATH_SAMPLES;
-            double[] pos = path.getInterpolator().interpolate(points, path.remapProgress(t));
+            double[] pos = path.segmentInterpolate(t, points);
             pathSamples.add(new PathSample(
                     new Location(world, pos[0], pos[1], pos[2]),
                     gradientDust(t)));
@@ -200,8 +200,7 @@ public class PathVisualizer {
 
         for (int i = 1; i <= PATH_SAMPLES; i++) {
             double t = (double) i / PATH_SAMPLES;
-            double[] pos = path.getInterpolator().interpolate(points, path.remapProgress(t));
-
+            double[] pos = path.segmentInterpolate(t, points);
             double dx = pos[0] - prevPos[0];
             double dy = pos[1] - prevPos[1];
             double dz = pos[2] - prevPos[2];

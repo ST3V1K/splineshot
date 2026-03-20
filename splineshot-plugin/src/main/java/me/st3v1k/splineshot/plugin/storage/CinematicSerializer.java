@@ -28,7 +28,6 @@ public final class CinematicSerializer {
         config.set("loop", path.isLoop());
 
         // Store each keyframe as a nested section: keyframes.0.x, keyframes.0.y, ...
-        // This round-trips correctly through YamlConfiguration.loadConfiguration()
         config.set("keyframes", null); // clear any previous value
         List<Keyframe> keyframes = path.getKeyframes();
         for (int i = 0; i < keyframes.size(); i++) {
@@ -40,6 +39,10 @@ public final class CinematicSerializer {
             section.set("yaw", (double) kf.yaw());
             section.set("pitch", (double) kf.pitch());
             section.set("tick-offset", kf.tickOffset());
+            // Only write overrides that are explicitly set (null = omit = inherit)
+            if (kf.interpolation() != null) section.set("interpolation", interpolatorName(kf.interpolation()));
+            if (kf.showPlayers() != null) section.set("show-players", kf.showPlayers());
+            if (kf.showCinematicPlayer() != null) section.set("show-cinematic-player", kf.showCinematicPlayer());
         }
     }
 
@@ -63,13 +66,23 @@ public final class CinematicSerializer {
                     .forEach(key -> {
                         ConfigurationSection kf = kfRoot.getConfigurationSection(key);
                         if (kf != null) {
+                            // Per-keyframe overrides: absent key → null → inherit from path
+                            Interpolator kfInterp = kf.isSet("interpolation")
+                                    ? interpolatorFromName(kf.getString("interpolation", "CATMULL_ROM")) : null;
+                            Boolean kfShowPlayers = kf.isSet("show-players")
+                                    ? kf.getBoolean("show-players") : null;
+                            Boolean kfShowCinematicPlayer = kf.isSet("show-cinematic-player")
+                                    ? kf.getBoolean("show-cinematic-player") : null;
                             keyframes.add(new Keyframe(
                                     kf.getDouble("x"),
                                     kf.getDouble("y"),
                                     kf.getDouble("z"),
                                     (float) kf.getDouble("yaw"),
                                     (float) kf.getDouble("pitch"),
-                                    kf.getLong("tick-offset")
+                                    kf.getLong("tick-offset"),
+                                    kfInterp,
+                                    kfShowPlayers,
+                                    kfShowCinematicPlayer
                             ));
                         }
                     });
@@ -82,7 +95,7 @@ public final class CinematicSerializer {
                 showPlayers, showCinematicPlayer, closeLoop, loop);
     }
 
-    private static String interpolatorName(Interpolator interpolator) {
+    public static String interpolatorName(Interpolator interpolator) {
         return switch (interpolator) {
             case CatmullRomInterpolator ignored -> "CATMULL_ROM";
             case BezierInterpolator ignored -> "BEZIER";
@@ -91,12 +104,13 @@ public final class CinematicSerializer {
         };
     }
 
-    private static Interpolator interpolatorFromName(String name) {
+    public static Interpolator interpolatorFromName(String name) {
         return switch (name.toUpperCase()) {
             case "BEZIER" -> new BezierInterpolator();
             case "HERMITE" -> new HermiteInterpolator();
             case "LINEAR" -> new LinearInterpolator();
-            default -> new CatmullRomInterpolator();
+            case "CATMULL_ROM" -> new CatmullRomInterpolator();
+            default -> throw new IllegalArgumentException("Unknown interpolation: " + name);
         };
     }
 }
