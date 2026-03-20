@@ -40,7 +40,14 @@ public final class SplineShotCommand {
 
     /** Per-keyframe settable option names. */
     private static final Set<String> KEYFRAME_OPTIONS = Set.of(
+            "x", "y", "z", "yaw", "pitch",
+            "position", "rotation", "transform",
             "tick", "interpolation", "show-players", "show-cinematic-player"
+    );
+
+    /** Options that require a Player sender (accept "here" or numeric coords). */
+    private static final Set<String> PLAYER_REQUIRED_OPTIONS = Set.of(
+            "x", "y", "z", "yaw", "pitch", "position", "rotation", "transform"
     );
 
     private final SplineShotPlugin plugin = SplineShotPlugin.getInstance();
@@ -82,6 +89,8 @@ public final class SplineShotCommand {
         return switch (option) {
             case "interpolation"  -> List.of("CATMULL_ROM", "BEZIER", "HERMITE", "LINEAR", "inherit");
             case "tick"           -> List.of("20", "50", "100");
+            case "x", "y", "z", "yaw", "pitch" -> List.of("here");
+            case "position", "rotation", "transform" -> List.of("here");
             case "show-players", "show-cinematic-player" -> List.of("true", "false", "inherit");
             default -> List.of();
         };
@@ -106,6 +115,7 @@ public final class SplineShotCommand {
         sender.sendMessage("  /splineshot create <id>");
         sender.sendMessage("  /splineshot delete <id>");
         sender.sendMessage("  /splineshot addkeyframe <id>");
+        sender.sendMessage("  /splineshot removekeyframe <id> <index>");
         sender.sendMessage("  /splineshot keyframes <id>");
         sender.sendMessage("  /splineshot setkeyframe <id> <index> <option> <value>");
         sender.sendMessage("  /splineshot info <id>");
@@ -214,6 +224,38 @@ public final class SplineShotCommand {
                 plugin.getMessageParser().parse("cinematic.not-found", Map.of("id", id))));
     }
 
+    @Command("splineshot|ss|cam removekeyframe <id> <index>")
+    @CommandDescription("Remove a keyframe from a cinematic by index")
+    @Permission("splineshot.admin")
+    public void onRemoveKeyframe(CommandSender sender,
+                                 @Argument(value = "id", suggestions = "cinematic-ids") String id,
+                                 @Argument("index") int index) {
+        plugin.getCinematicStorage().load(id).ifPresentOrElse(existing -> {
+            List<Keyframe> kfs = existing.getKeyframes();
+            if (index < 0 || index >= kfs.size()) {
+                sender.sendMessage(plugin.getMessageParser().parse(
+                        "keyframe.out-of-range",
+                        Map.of("index", String.valueOf(index),
+                                "max", String.valueOf(Math.max(0, kfs.size() - 1)))));
+                return;
+            }
+            List<Keyframe> newKfs = new ArrayList<>(kfs);
+            newKfs.remove(index);
+            CinematicBuilder freshBuilder = new CinematicBuilder()
+                    .interpolator(existing.getInterpolator())
+                    .duration(existing.getDurationTicks())
+                    .showPlayers(existing.isShowPlayers())
+                    .showCinematicPlayer(existing.isShowCinematicPlayer())
+                    .closeLoop(existing.isCloseLoop())
+                    .loop(existing.isLoop());
+            newKfs.forEach(freshBuilder::addKeyframe);
+            plugin.getCinematicStorage().save(id, freshBuilder.build());
+            sender.sendMessage(plugin.getMessageParser().parse(
+                    "keyframe.removed", Map.of("index", String.valueOf(index))));
+        }, () -> sender.sendMessage(
+                plugin.getMessageParser().parse("cinematic.not-found", Map.of("id", id))));
+    }
+
     // ── Keyframe list / set ───────────────────────────────────────────────────────
 
     @Command("splineshot|ss|cam keyframes <id>")
@@ -262,7 +304,7 @@ public final class SplineShotCommand {
     }
 
     @Command("splineshot|ss|cam setkeyframe <id> <index> <option> <value>")
-    @CommandDescription("Set a per-keyframe option (tick, interpolation, show-players, show-cinematic-player)")
+    @CommandDescription("Set a per-keyframe option (x, y, z, yaw, pitch, tick, interpolation, show-players, show-cinematic-player). Use 'here' for position/rotation to use your current location.")
     @Permission("splineshot.admin")
     public void onSetKeyframe(CommandSender sender,
                               @Argument(value = "id", suggestions = "cinematic-ids") String id,
@@ -273,6 +315,22 @@ public final class SplineShotCommand {
         if (!KEYFRAME_OPTIONS.contains(option.toLowerCase())) {
             sender.sendMessage(plugin.getMessageParser().parse(
                     "keyframe.set-invalid-option", Map.of("option", option)));
+            return;
+        }
+
+        // "here" is only valid for position/rotation options and requires a Player sender
+        boolean isPlayerOption = PLAYER_REQUIRED_OPTIONS.contains(option.toLowerCase());
+        if (isPlayerOption && !(sender instanceof Player)) {
+            sender.sendMessage(plugin.getMessageParser().parse("general.player-only"));
+            return;
+        }
+        // position/rotation/transform only accept "here" — they set multiple fields at once
+        boolean isBulkOption = Set.of("position", "rotation", "transform").contains(option.toLowerCase());
+        if (isBulkOption && !value.equalsIgnoreCase("here")) {
+            sender.sendMessage(plugin.getMessageParser().parse(
+                    "keyframe.set-invalid-value",
+                    Map.of("option", option, "value", value,
+                            "reason", "use 'here' to snap to your current location")));
             return;
         }
 
@@ -290,6 +348,56 @@ public final class SplineShotCommand {
             Keyframe updated;
             try {
                 updated = switch (option.toLowerCase()) {
+                    case "x" -> {
+                        double x = value.equalsIgnoreCase("here")
+                                ? ((Player) sender).getLocation().getX()
+                                : Double.parseDouble(value);
+                        yield new Keyframe(x, old.y(), old.z(), old.yaw(), old.pitch(),
+                                old.tickOffset(), old.interpolation(), old.showPlayers(), old.showCinematicPlayer());
+                    }
+                    case "y" -> {
+                        double y = value.equalsIgnoreCase("here")
+                                ? ((Player) sender).getLocation().getY()
+                                : Double.parseDouble(value);
+                        yield new Keyframe(old.x(), y, old.z(), old.yaw(), old.pitch(),
+                                old.tickOffset(), old.interpolation(), old.showPlayers(), old.showCinematicPlayer());
+                    }
+                    case "z" -> {
+                        double z = value.equalsIgnoreCase("here")
+                                ? ((Player) sender).getLocation().getZ()
+                                : Double.parseDouble(value);
+                        yield new Keyframe(old.x(), old.y(), z, old.yaw(), old.pitch(),
+                                old.tickOffset(), old.interpolation(), old.showPlayers(), old.showCinematicPlayer());
+                    }
+                    case "yaw" -> {
+                        float yaw = value.equalsIgnoreCase("here")
+                                ? ((Player) sender).getLocation().getYaw()
+                                : Float.parseFloat(value);
+                        yield new Keyframe(old.x(), old.y(), old.z(), yaw, old.pitch(),
+                                old.tickOffset(), old.interpolation(), old.showPlayers(), old.showCinematicPlayer());
+                    }
+                    case "pitch" -> {
+                        float pitch = value.equalsIgnoreCase("here")
+                                ? ((Player) sender).getLocation().getPitch()
+                                : Float.parseFloat(value);
+                        yield new Keyframe(old.x(), old.y(), old.z(), old.yaw(), pitch,
+                                old.tickOffset(), old.interpolation(), old.showPlayers(), old.showCinematicPlayer());
+                    }
+                    case "position" -> {
+                        org.bukkit.Location loc = ((Player) sender).getLocation();
+                        yield new Keyframe(loc.getX(), loc.getY(), loc.getZ(), old.yaw(), old.pitch(),
+                                old.tickOffset(), old.interpolation(), old.showPlayers(), old.showCinematicPlayer());
+                    }
+                    case "rotation" -> {
+                        org.bukkit.Location loc = ((Player) sender).getLocation();
+                        yield new Keyframe(old.x(), old.y(), old.z(), loc.getYaw(), loc.getPitch(),
+                                old.tickOffset(), old.interpolation(), old.showPlayers(), old.showCinematicPlayer());
+                    }
+                    case "transform" -> {
+                        org.bukkit.Location loc = ((Player) sender).getLocation();
+                        yield new Keyframe(loc.getX(), loc.getY(), loc.getZ(), loc.getYaw(), loc.getPitch(),
+                                old.tickOffset(), old.interpolation(), old.showPlayers(), old.showCinematicPlayer());
+                    }
                     case "tick" -> {
                         long tick = Long.parseLong(value);
                         if (tick < 0)
@@ -332,8 +440,6 @@ public final class SplineShotCommand {
 
             List<Keyframe> newKfs = new ArrayList<>(kfs);
             newKfs.set(index, updated);
-            CinematicBuilder builder = copyWith(existing);
-            // copyWith adds keyframes from existing; rebuild with the new list instead
             CinematicBuilder freshBuilder = new CinematicBuilder()
                     .interpolator(existing.getInterpolator())
                     .duration(existing.getDurationTicks())
@@ -344,9 +450,20 @@ public final class SplineShotCommand {
             newKfs.forEach(freshBuilder::addKeyframe);
             plugin.getCinematicStorage().save(id, freshBuilder.build());
 
+            String displayValue = switch (option.toLowerCase()) {
+                case "position"  -> String.format("here (%.3f, %.3f, %.3f)",
+                        updated.x(), updated.y(), updated.z());
+                case "rotation"  -> String.format("here (yaw=%.2f, pitch=%.2f)",
+                        updated.yaw(), updated.pitch());
+                case "transform" -> String.format("here (%.3f, %.3f, %.3f, yaw=%.2f, pitch=%.2f)",
+                        updated.x(), updated.y(), updated.z(), updated.yaw(), updated.pitch());
+                default -> value.equalsIgnoreCase("here") && isPlayerOption
+                        ? value + " (" + formatPositionValue(option, updated) + ")"
+                        : value;
+            };
             sender.sendMessage(plugin.getMessageParser().parse(
                     "keyframe.set-success",
-                    Map.of("index", String.valueOf(index), "option", option, "value", value)));
+                    Map.of("index", String.valueOf(index), "option", option, "value", displayValue)));
         }, () -> sender.sendMessage(
                 plugin.getMessageParser().parse("cinematic.not-found", Map.of("id", id))));
     }
@@ -482,6 +599,21 @@ public final class SplineShotCommand {
     }
 
     // ── Helpers ──────────────────────────────────────────────────────────────────
+
+    /**
+     * Returns a short human-readable representation of the resolved value for a position/rotation
+     * option on a keyframe — used when the player typed "here" to show what it resolved to.
+     */
+    private static String formatPositionValue(String option, Keyframe kf) {
+        return switch (option.toLowerCase()) {
+            case "x"     -> String.format("%.3f", kf.x());
+            case "y"     -> String.format("%.3f", kf.y());
+            case "z"     -> String.format("%.3f", kf.z());
+            case "yaw"   -> String.format("%.2f", kf.yaw());
+            case "pitch" -> String.format("%.2f", kf.pitch());
+            default      -> "?";
+        };
+    }
 
     /**
      * Returns a CinematicBuilder pre-populated with every field from {@code path},
