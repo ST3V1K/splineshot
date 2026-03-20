@@ -23,3 +23,14 @@ permissions:
   splineshot.admin:
     description: Access all SplineShot commands
     default: op
+
+depend:
+  - packetevents
+
+softdepend:
+  - ProtocolLib
+  - ProtocolSupport
+  - ViaVersion
+  - ViaBackwards
+  - ViaRewind
+  - Geyser-Spigot

@@ -86,7 +86,7 @@ public class CameraEngine {
     private Location interpolatedLocation(double t) {
         double[] pos = cinematic.getPath().getInterpolator().interpolate(points, t);
         // TextDisplay pivot is at its feet, but the camera renders at eye level (~1.62).
-        // Subtract eye height so the stored Y represents the actual camera view position.
+        // Add eye height so the stored Y represents the actual camera view position.
         double eyeHeight = cinematic.getPlayer().getEyeHeight();
         return new Location(
                 cinematic.getPlayer().getWorld(),
@@ -102,7 +102,6 @@ public class CameraEngine {
         }
         Player player = cinematic.getPlayer();
         if (player.isOnline()) {
-            // Restore camera back to the player themselves
             player.setSpectatorTarget(null);
         }
         if (display != null && !display.isDead()) {

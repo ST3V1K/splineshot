@@ -1,5 +1,7 @@
 package me.st3v1k.splineshot.plugin;
 
+import com.github.retrooper.packetevents.PacketEvents;
+import io.github.retrooper.packetevents.factory.spigot.SpigotPacketEventsBuilder;
 import lombok.Getter;
 import me.st3v1k.splineshot.api.SplineShotAPI;
 import me.st3v1k.splineshot.api.cinematic.CinematicManager;
@@ -15,19 +17,34 @@ import org.bukkit.plugin.java.JavaPlugin;
 
 public final class SplineShotPlugin extends JavaPlugin {
 
-    @Getter private static boolean isFolia;
-    @Getter private static SplineShotPlugin instance;
+    @Getter
+    private static final boolean isFolia;
+    @Getter
+    private static SplineShotPlugin instance;
 
-    @Getter private MessageParser messageParser;
-    @Getter private ConfigManager configManager;
-    @Getter private CinematicStorage cinematicStorage;
-    @Getter private CinematicManager cinematicManager;
-    @Getter private SchedulerAdapter schedulerAdapter;
-    @Getter private CommandManager commandManager;
+    @Getter
+    private MessageParser messageParser;
+    @Getter
+    private ConfigManager configManager;
+    @Getter
+    private CinematicStorage cinematicStorage;
+    @Getter
+    private CinematicManager cinematicManager;
+    @Getter
+    private SchedulerAdapter schedulerAdapter;
+    @Getter
+    private CommandManager commandManager;
+
+    @Override
+    public void onLoad() {
+        PacketEvents.setAPI(SpigotPacketEventsBuilder.build(this));
+        PacketEvents.getAPI().load();
+    }
 
     @Override
     public void onEnable() {
         instance = this;
+        PacketEvents.getAPI().init();
 
         saveDefaultConfig();
 
@@ -38,9 +55,8 @@ public final class SplineShotPlugin extends JavaPlugin {
                 : new BukkitSchedulerAdapter(this);
         cinematicStorage = new YamlCinematicStorage(this);
 
-        CinematicManagerImpl impl = new CinematicManagerImpl(this);
-        cinematicManager = impl;
-        SplineShotAPI.register(impl);
+        cinematicManager = new CinematicManagerImpl(this);
+        SplineShotAPI.register(cinematicManager);
 
         getServer().getPluginManager().registerEvents(new PlayerListener(this), this);
         commandManager = new CommandManager(this);
@@ -51,7 +67,14 @@ public final class SplineShotPlugin extends JavaPlugin {
     @Override
     public void onDisable() {
         schedulerAdapter.cancelAll();
+        PacketEvents.getAPI().terminate();
         getLogger().info("SplineShot by ST3V1K disabled.");
+    }
+
+    public void debug(String message) {
+        if (getConfig().getBoolean("debug", false)) {
+            getLogger().info("[DEBUG] " + message);
+        }
     }
 
     static {

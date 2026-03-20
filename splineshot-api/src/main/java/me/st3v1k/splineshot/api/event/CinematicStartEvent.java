@@ -21,11 +21,30 @@ public class CinematicStartEvent extends Event implements Cancellable {
         this.cinematic = cinematic;
     }
 
-    public Player getPlayer() { return player; }
-    public ActiveCinematic getCinematic() { return cinematic; }
+    public Player getPlayer() {
+        return player;
+    }
 
-    @Override public boolean isCancelled() { return cancelled; }
-    @Override public void setCancelled(boolean cancel) { this.cancelled = cancel; }
-    @Override public @NotNull HandlerList getHandlers() { return HANDLERS; }
-    public static HandlerList getHandlerList() { return HANDLERS; }
+    public ActiveCinematic getCinematic() {
+        return cinematic;
+    }
+
+    @Override
+    public boolean isCancelled() {
+        return cancelled;
+    }
+
+    @Override
+    public void setCancelled(boolean cancel) {
+        this.cancelled = cancel;
+    }
+
+    @Override
+    public @NotNull HandlerList getHandlers() {
+        return HANDLERS;
+    }
+
+    public static HandlerList getHandlerList() {
+        return HANDLERS;
+    }
 }

@@ -9,9 +9,12 @@ import org.bukkit.entity.Player;
 @RequiredArgsConstructor
 public class ActiveCinematicImpl implements ActiveCinematic {
 
-    @Getter private final Player player;
-    @Getter private final CameraPath path;
-    @Getter private long elapsedTicks = 0;
+    @Getter
+    private final Player player;
+    @Getter
+    private final CameraPath path;
+    @Getter
+    private long elapsedTicks = 0;
 
     public void tick() {
         elapsedTicks++;

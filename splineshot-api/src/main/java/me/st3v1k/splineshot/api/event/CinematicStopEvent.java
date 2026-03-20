@@ -11,7 +11,7 @@ public class CinematicStopEvent extends Event {
 
     private static final HandlerList HANDLERS = new HandlerList();
 
-    public enum Reason { FINISHED, PLAYER_QUIT, INTERRUPTED }
+    public enum Reason {FINISHED, PLAYER_QUIT, INTERRUPTED}
 
     private final Player player;
     private final ActiveCinematic cinematic;
@@ -23,10 +23,24 @@ public class CinematicStopEvent extends Event {
         this.reason = reason;
     }
 
-    public Player getPlayer() { return player; }
-    public ActiveCinematic getCinematic() { return cinematic; }
-    public Reason getReason() { return reason; }
+    public Player getPlayer() {
+        return player;
+    }
 
-    @Override public @NotNull HandlerList getHandlers() { return HANDLERS; }
-    public static HandlerList getHandlerList() { return HANDLERS; }
+    public ActiveCinematic getCinematic() {
+        return cinematic;
+    }
+
+    public Reason getReason() {
+        return reason;
+    }
+
+    @Override
+    public @NotNull HandlerList getHandlers() {
+        return HANDLERS;
+    }
+
+    public static HandlerList getHandlerList() {
+        return HANDLERS;
+    }
 }

@@ -51,7 +51,14 @@ public class BukkitSchedulerAdapter implements SchedulerAdapter {
     }
 
     private record BukkitScheduledTask(BukkitTask task) implements ScheduledTask {
-        @Override public void cancel() { task.cancel(); }
-        @Override public boolean isCancelled() { return task.isCancelled(); }
+        @Override
+        public void cancel() {
+            task.cancel();
+        }
+
+        @Override
+        public boolean isCancelled() {
+            return task.isCancelled();
+        }
     }
 }

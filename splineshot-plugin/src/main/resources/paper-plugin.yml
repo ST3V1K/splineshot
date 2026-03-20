@@ -8,6 +8,9 @@ authors:
 website: https://github.com/ST3V1K/splineshot
 
 dependencies:
-  server: { }
+  server:
+    packetevents:
+      required: true
+      join-classpath: true
 
 folia-supported: true

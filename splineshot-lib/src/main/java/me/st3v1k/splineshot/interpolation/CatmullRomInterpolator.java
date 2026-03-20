@@ -30,9 +30,9 @@ public class CatmullRomInterpolator implements Interpolator {
 
             result[j] = 0.5 * (
                     (2 * v1) +
-                    (-v0 + v2) * local +
-                    (2 * v0 - 5 * v1 + 4 * v2 - v3) * t2 +
-                    (-v0 + 3 * v1 - 3 * v2 + v3) * t3
+                            (-v0 + v2) * local +
+                            (2 * v0 - 5 * v1 + 4 * v2 - v3) * t2 +
+                            (-v0 + 3 * v1 - 3 * v2 + v3) * t3
             );
         }
         return result;

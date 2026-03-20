@@ -2,7 +2,8 @@ package me.st3v1k.splineshot.util;
 
 public final class SplineMath {
 
-    private SplineMath() {}
+    private SplineMath() {
+    }
 
     /** Linearly interpolate between a and b by t ∈ [0,1]. */
     public static double lerp(double a, double b, double t) {

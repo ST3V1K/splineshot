@@ -7,7 +7,9 @@ import me.st3v1k.splineshot.api.event.CinematicStartEvent;
 import me.st3v1k.splineshot.api.event.CinematicStopEvent;
 import me.st3v1k.splineshot.path.CameraPath;
 import me.st3v1k.splineshot.plugin.SplineShotPlugin;
+import me.st3v1k.splineshot.plugin.npc.CinematicNpc;
 import org.bukkit.GameMode;
+import org.bukkit.Location;
 import org.bukkit.entity.Player;
 
 import java.util.HashMap;
@@ -21,8 +23,9 @@ public class CinematicManagerImpl implements CinematicManager {
     private final SplineShotPlugin plugin;
     private final Map<UUID, CameraEngine> engines = new HashMap<>();
     private final Map<UUID, ActiveCinematicImpl> activeCinematics = new HashMap<>();
+    private final Map<UUID, CinematicNpc> npcs = new HashMap<>();
     private final Map<UUID, GameMode> savedGameModes = new HashMap<>();
-    private final Map<UUID, org.bukkit.Location> savedLocations = new HashMap<>();
+    private final Map<UUID, Location> savedLocations = new HashMap<>();
 
     @Override
     public void play(Player player, String cinematicId) {
@@ -42,7 +45,25 @@ public class CinematicManagerImpl implements CinematicManager {
         savedGameModes.put(player.getUniqueId(), player.getGameMode());
         savedLocations.put(player.getUniqueId(), player.getLocation().clone());
 
-        player.setGameMode(plugin.getConfigManager().getCinematicGamemode());
+        player.setGameMode(GameMode.SPECTATOR);
+
+        // Hide all other players if show-players is false
+        if (!path.isShowPlayers()) {
+            for (Player other : plugin.getServer().getOnlinePlayers()) {
+                if (!other.equals(player)) {
+                    player.hidePlayer(plugin, other);
+                }
+            }
+        }
+
+        // Spawn NPC of the cinematic player if both flags allow it
+        if (path.isShowPlayers() && path.isShowCinematicPlayer()) {
+            Location npcLocation = savedLocations.get(player.getUniqueId());
+            CinematicNpc npc = new CinematicNpc(player,
+                    CinematicNpc.generateEntityId(), UUID.randomUUID());
+            npcs.put(player.getUniqueId(), npc);
+            npc.spawn(npcLocation);
+        }
 
         activeCinematics.put(player.getUniqueId(), active);
 
@@ -69,6 +90,16 @@ public class CinematicManagerImpl implements CinematicManager {
         CameraEngine engine = engines.remove(uuid);
         if (engine != null) engine.stop();
 
+        CinematicNpc npc = npcs.remove(uuid);
+        if (npc != null) npc.remove();
+
+        // Restore visibility of all players
+        for (Player other : plugin.getServer().getOnlinePlayers()) {
+            if (!other.equals(player)) {
+                player.showPlayer(plugin, other);
+            }
+        }
+
         plugin.getServer().getPluginManager().callEvent(
                 new CinematicStopEvent(player, active, reason));
 
@@ -77,7 +108,7 @@ public class CinematicManagerImpl implements CinematicManager {
             if (saved != null) player.setGameMode(saved);
         }
         if (plugin.getConfigManager().isRestorePosition()) {
-            org.bukkit.Location saved = savedLocations.remove(uuid);
+            Location saved = savedLocations.remove(uuid);
             if (saved != null) plugin.getSchedulerAdapter().teleport(player, saved);
         }
     }

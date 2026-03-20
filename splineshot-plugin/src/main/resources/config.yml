@@ -1,5 +1,6 @@
 # SplineShot Configuration
 enabled: true
+debug: false
 
 # Default settings applied to all cinematics unless overridden per-cinematic
 defaults:
@@ -15,6 +16,10 @@ defaults:
   cinematic-gamemode: SPECTATOR
   # Whether to hide the player's HUD during a cinematic
   hide-hud: true
+  # Whether other players are visible during the cinematic
+  show-players: true
+  # Whether a fake NPC of the cinematic player is shown (only if show-players is true)
+  show-cinematic-player: true
 
 camera:
   # How many ticks the display entity interpolates over (controls client-side smoothness)

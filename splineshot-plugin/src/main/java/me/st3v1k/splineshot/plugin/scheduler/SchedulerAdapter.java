@@ -7,8 +7,11 @@ import org.bukkit.entity.Entity;
 public interface SchedulerAdapter {
 
     ScheduledTask runEntityTimer(Entity entity, Runnable task, long delayTicks, long periodTicks);
+
     ScheduledTask runLocationTimer(Location location, Runnable task, long delayTicks, long periodTicks);
+
     void runNextTick(Runnable task);
+
     void runAsync(Runnable task);
 
     /** Teleport an entity safely — async on Folia, sync on Bukkit. */

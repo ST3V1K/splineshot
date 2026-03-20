@@ -14,6 +14,7 @@ dependencies {
     implementation("org.incendo:cloud-paper:2.0.0-beta.14")
     implementation("org.incendo:cloud-annotations:2.0.0")
     annotationProcessor("org.incendo:cloud-annotations:2.0.0")
+    compileOnly("com.github.retrooper:packetevents-spigot:2.11.2")
 
     compileOnly("org.projectlombok:lombok:1.18.44")
     annotationProcessor("org.projectlombok:lombok:1.18.44")
@@ -29,11 +30,22 @@ tasks {
     shadowJar {
         archiveClassifier.set("")
         relocate("me.st3v1k.splineshot.lib", "me.st3v1k.splineshot.plugin.lib")
-        relocate("org.incendo.cloud", "me.st3v1k.splineshot.plugin.cloud")
+        relocate("org.incendo.cloud", "me.st3v1k.splineshot.plugin.libs.cloud")
     }
     runServer {
         minecraftVersion("1.21.11")
+
+        downloadPlugins {
+            modrinth("packetevents", "2.11.2+spigot")
+        }
     }
 }
 
-runPaper.folia.registerTask()
+runPaper.folia.registerTask {
+    minecraftVersion("1.21.11")
+
+    downloadPlugins {
+        modrinth("packetevents", "2.11.2+spigot")
+    }
+}
+

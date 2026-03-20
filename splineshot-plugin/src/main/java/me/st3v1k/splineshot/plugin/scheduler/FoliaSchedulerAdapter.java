@@ -56,8 +56,15 @@ public class FoliaSchedulerAdapter implements me.st3v1k.splineshot.plugin.schedu
 
     private me.st3v1k.splineshot.plugin.scheduler.ScheduledTask wrap(ScheduledTask t) {
         return new me.st3v1k.splineshot.plugin.scheduler.ScheduledTask() {
-            @Override public void cancel() { if (t != null) t.cancel(); }
-            @Override public boolean isCancelled() { return t == null || t.isCancelled(); }
+            @Override
+            public void cancel() {
+                if (t != null) t.cancel();
+            }
+
+            @Override
+            public boolean isCancelled() {
+                return t == null || t.isCancelled();
+            }
         };
     }
 }

@@ -11,6 +11,8 @@ public class CinematicBuilder {
     private final List<Keyframe> keyframes = new ArrayList<>();
     private Interpolator interpolator;
     private long durationTicks = 100L;
+    private boolean showPlayers = true;
+    private boolean showCinematicPlayer = true;
 
     public CinematicBuilder addKeyframe(Keyframe keyframe) {
         keyframes.add(keyframe);
@@ -27,7 +29,17 @@ public class CinematicBuilder {
         return this;
     }
 
+    public CinematicBuilder showPlayers(boolean showPlayers) {
+        this.showPlayers = showPlayers;
+        return this;
+    }
+
+    public CinematicBuilder showCinematicPlayer(boolean showCinematicPlayer) {
+        this.showCinematicPlayer = showCinematicPlayer;
+        return this;
+    }
+
     public CameraPath build() {
-        return new CameraPath(List.copyOf(keyframes), interpolator, durationTicks);
+        return new CameraPath(List.copyOf(keyframes), interpolator, durationTicks, showPlayers, showCinematicPlayer);
     }
 }
