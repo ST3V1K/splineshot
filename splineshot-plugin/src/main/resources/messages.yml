@@ -20,6 +20,9 @@ cinematic:
   deleted: '<green>Cinematic <yellow><id></yellow> deleted.'
   saved: '<green>Cinematic <yellow><id></yellow> saved.'
   none: '<yellow>No cinematics found.'
+  set-success: '<green>Set <yellow><option></yellow> = <white><value></white> on <yellow><id></yellow>.'
+  set-invalid-option: '<red>Unknown option <yellow><option></yellow>. Valid options: interpolation, duration, show-players, show-cinematic-player, close-loop, loop.'
+  set-invalid-value: '<red>Invalid value <yellow><value></yellow> for option <yellow><option></yellow>.'
 
 keyframe:
   added: '<green>Keyframe added at your current position.'

@@ -1,11 +1,18 @@
 package me.st3v1k.splineshot.plugin.command;
 
 import me.st3v1k.splineshot.api.builder.CinematicBuilder;
+import me.st3v1k.splineshot.interpolation.BezierInterpolator;
+import me.st3v1k.splineshot.interpolation.CatmullRomInterpolator;
+import me.st3v1k.splineshot.interpolation.HermiteInterpolator;
+import me.st3v1k.splineshot.interpolation.Interpolator;
+import me.st3v1k.splineshot.interpolation.LinearInterpolator;
 import me.st3v1k.splineshot.keyframe.Keyframe;
 import me.st3v1k.splineshot.path.CameraPath;
 import me.st3v1k.splineshot.plugin.SplineShotPlugin;
 import me.st3v1k.splineshot.plugin.visualizer.PathVisualizer;
-import org.bukkit.Location;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.NamedTextColor;
+import net.kyori.adventure.text.format.TextDecoration;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 import org.incendo.cloud.annotations.Argument;
@@ -18,18 +25,46 @@ import org.incendo.cloud.context.CommandContext;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 public final class SplineShotCommand {
+
+    /** Cinematic config option names, used for tab-complete and validation. */
+    private static final Set<String> OPTIONS = Set.of(
+            "interpolation", "duration", "show-players", "show-cinematic-player",
+            "close-loop", "loop"
+    );
 
     private final SplineShotPlugin plugin = SplineShotPlugin.getInstance();
     /** Tracks active path visualizations keyed by player UUID. */
     private final Map<UUID, PathVisualizer> visualizers = new HashMap<>();
 
+    // ── Suggestions ─────────────────────────────────────────────────────────────
+
     @Suggestions("cinematic-ids")
     public List<String> suggestCinematicIds(CommandContext<CommandSender> ctx, String input) {
         return List.copyOf(plugin.getCinematicStorage().list());
     }
+
+    @Suggestions("cinematic-options")
+    public List<String> suggestOptions(CommandContext<CommandSender> ctx, String input) {
+        return List.copyOf(OPTIONS);
+    }
+
+    @Suggestions("cinematic-option-values")
+    public List<String> suggestOptionValues(CommandContext<CommandSender> ctx, String input) {
+        String option = ctx.getOrDefault("option", "");
+        return switch (option) {
+            case "interpolation" -> List.of("CATMULL_ROM", "BEZIER", "HERMITE", "LINEAR");
+            case "duration" -> List.of("100", "200", "400");
+            case "show-players", "show-cinematic-player", "close-loop", "loop" ->
+                    List.of("true", "false");
+            default -> List.of();
+        };
+    }
+
+    // ── Root / help ──────────────────────────────────────────────────────────────
 
     @Command("splineshot|ss|cam")
     @CommandDescription("SplineShot main command")
@@ -48,51 +83,15 @@ public final class SplineShotCommand {
         sender.sendMessage("  /splineshot create <id>");
         sender.sendMessage("  /splineshot delete <id>");
         sender.sendMessage("  /splineshot addkeyframe <id>");
+        sender.sendMessage("  /splineshot info <id>");
+        sender.sendMessage("  /splineshot set <id> <option> <value>");
         sender.sendMessage("  /splineshot visualize <id>");
         sender.sendMessage("  /splineshot stopvisualize");
         sender.sendMessage("  /splineshot list");
         sender.sendMessage("  /splineshot reload");
     }
 
-    @Command("splineshot|ss|cam visualize <id>")
-    @CommandDescription("Visualize a cinematic's keyframes and spline path with particles (10 s)")
-    @Permission("splineshot.use")
-    public void onVisualize(Player sender,
-                            @Argument(value = "id", suggestions = "cinematic-ids") String id) {
-        plugin.getCinematicStorage().load(id).ifPresentOrElse(path -> {
-            if (path.getKeyframes().isEmpty()) {
-                sender.sendMessage(plugin.getMessageParser().parse(
-                        "visualizer.no-keyframes", Map.of("id", id)));
-                return;
-            }
-
-            // Cancel any existing visualizer for this player before starting a new one
-            UUID uuid = sender.getUniqueId();
-            PathVisualizer existing = visualizers.remove(uuid);
-            if (existing != null) existing.stop();
-
-            PathVisualizer viz = new PathVisualizer(plugin, sender, path);
-            visualizers.put(uuid, viz);
-            viz.start();
-
-            sender.sendMessage(plugin.getMessageParser().parse(
-                    "visualizer.started", Map.of("id", id)));
-        }, () -> sender.sendMessage(
-                plugin.getMessageParser().parse("cinematic.not-found", Map.of("id", id))));
-    }
-
-    @Command("splineshot|ss|cam stopvisualize")
-    @CommandDescription("Stop an active path visualization")
-    @Permission("splineshot.use")
-    public void onStopVisualize(Player sender) {
-        PathVisualizer viz = visualizers.remove(sender.getUniqueId());
-        if (viz == null || !viz.isRunning()) {
-            sender.sendMessage(plugin.getMessageParser().parse("visualizer.not-running"));
-            return;
-        }
-        viz.stop();
-        sender.sendMessage(plugin.getMessageParser().parse("visualizer.stopped"));
-    }
+    // ── Playback ────────────────────────────────────────────────────────────────
 
     @Command("splineshot|ss|cam play <id>")
     @CommandDescription("Play a cinematic for yourself")
@@ -122,6 +121,8 @@ public final class SplineShotCommand {
         sender.sendMessage(plugin.getMessageParser().parse("cinematic.stopped"));
     }
 
+    // ── CRUD ─────────────────────────────────────────────────────────────────────
+
     @Command("splineshot|ss|cam create <id>")
     @CommandDescription("Create a new empty cinematic")
     @Permission("splineshot.admin")
@@ -133,6 +134,8 @@ public final class SplineShotCommand {
         CameraPath empty = new CinematicBuilder()
                 .interpolator(plugin.getConfigManager().createDefaultInterpolator())
                 .duration(plugin.getConfigManager().getDefaultDuration())
+                .showPlayers(plugin.getConfigManager().isDefaultShowPlayers())
+                .showCinematicPlayer(plugin.getConfigManager().isDefaultShowCinematicPlayer())
                 .closeLoop(plugin.getConfigManager().isDefaultCloseLoop())
                 .loop(plugin.getConfigManager().isDefaultLoop())
                 .build();
@@ -158,44 +161,140 @@ public final class SplineShotCommand {
     public void onAddKeyframe(Player sender,
                               @Argument(value = "id", suggestions = "cinematic-ids") String id) {
         plugin.getCinematicStorage().load(id).ifPresentOrElse(existing -> {
-            Location location = sender.getEyeLocation();
-            float rawYaw = location.getYaw();
+            float rawYaw = sender.getLocation().getYaw();
 
             // Normalize yaw so it takes the shortest arc from the previous keyframe.
-            // Without this, a path from yaw=170 to yaw=-170 interpolates 340° the
-            // wrong way instead of 20° the short way.
             List<Keyframe> prev = existing.getKeyframes();
             float normalizedYaw = rawYaw;
             if (!prev.isEmpty()) {
                 float lastYaw = prev.getLast().yaw();
                 float delta = rawYaw - lastYaw;
-                // Wrap delta to [-180, 180]
                 while (delta > 180f) delta -= 360f;
                 while (delta < -180f) delta += 360f;
                 normalizedYaw = lastYaw + delta;
             }
 
             Keyframe kf = new Keyframe(
-                    location.getX(),
-                    location.getY(),
-                    location.getZ(),
+                    sender.getLocation().getX(),
+                    sender.getLocation().getY(),
+                    sender.getLocation().getZ(),
                     normalizedYaw,
-                    location.getPitch(),
+                    sender.getLocation().getPitch(),
                     0L
             );
-            // Rebuild path with the new keyframe appended
-            CinematicBuilder builder = new CinematicBuilder()
-                    .interpolator(existing.getInterpolator())
-                    .duration(existing.getDurationTicks())
-                    .closeLoop(existing.isCloseLoop())
-                    .loop(existing.isLoop());
-            existing.getKeyframes().forEach(builder::addKeyframe);
-            builder.addKeyframe(kf);
-            plugin.getCinematicStorage().save(id, builder.build());
+
+            plugin.getCinematicStorage().save(id, copyWith(existing).addKeyframe(kf).build());
             sender.sendMessage(plugin.getMessageParser().parse("keyframe.added"));
         }, () -> sender.sendMessage(
                 plugin.getMessageParser().parse("cinematic.not-found", Map.of("id", id))));
     }
+
+    // ── Info / set ───────────────────────────────────────────────────────────────
+
+    @Command("splineshot|ss|cam info <id>")
+    @CommandDescription("Show all config options for a cinematic")
+    @Permission("splineshot.use")
+    public void onInfo(CommandSender sender,
+                       @Argument(value = "id", suggestions = "cinematic-ids") String id) {
+        plugin.getCinematicStorage().load(id).ifPresentOrElse(path -> {
+            sender.sendMessage(Component.text()
+                    .append(plugin.getMessageParser().getPrefix())
+                    .append(Component.text(id, NamedTextColor.YELLOW)
+                            .decorate(TextDecoration.BOLD))
+                    .build());
+            sendInfoLine(sender, "interpolation",         interpolatorName(path.getInterpolator()));
+            sendInfoLine(sender, "duration",              path.getDurationTicks() + " ticks (" +
+                    String.format("%.1f", path.getDurationTicks() / 20.0) + "s)");
+            sendInfoLine(sender, "keyframes",             String.valueOf(path.getKeyframes().size()));
+            sendInfoLine(sender, "show-players",          String.valueOf(path.isShowPlayers()));
+            sendInfoLine(sender, "show-cinematic-player", String.valueOf(path.isShowCinematicPlayer()));
+            sendInfoLine(sender, "close-loop",            String.valueOf(path.isCloseLoop()));
+            sendInfoLine(sender, "loop",                  String.valueOf(path.isLoop()));
+        }, () -> sender.sendMessage(
+                plugin.getMessageParser().parse("cinematic.not-found", Map.of("id", id))));
+    }
+
+    @Command("splineshot|ss|cam set <id> <option> <value>")
+    @CommandDescription("Set a config option on a cinematic")
+    @Permission("splineshot.admin")
+    public void onSet(CommandSender sender,
+                      @Argument(value = "id", suggestions = "cinematic-ids") String id,
+                      @Argument(value = "option", suggestions = "cinematic-options") String option,
+                      @Argument(value = "value", suggestions = "cinematic-option-values") String value) {
+
+        if (!OPTIONS.contains(option.toLowerCase())) {
+            sender.sendMessage(plugin.getMessageParser().parse(
+                    "cinematic.set-invalid-option", Map.of("option", option)));
+            return;
+        }
+
+        plugin.getCinematicStorage().load(id).ifPresentOrElse(existing -> {
+            CinematicBuilder builder = copyWith(existing);
+            try {
+                switch (option.toLowerCase()) {
+                    case "interpolation"          -> builder.interpolator(interpolatorFromName(value));
+                    case "duration"               -> builder.duration(Long.parseLong(value));
+                    case "show-players"           -> builder.showPlayers(parseBoolean(value));
+                    case "show-cinematic-player"  -> builder.showCinematicPlayer(parseBoolean(value));
+                    case "close-loop"             -> builder.closeLoop(parseBoolean(value));
+                    case "loop"                   -> builder.loop(parseBoolean(value));
+                }
+            } catch (IllegalArgumentException e) {
+                sender.sendMessage(plugin.getMessageParser().parse(
+                        "cinematic.set-invalid-value",
+                        Map.of("option", option, "value", value)));
+                return;
+            }
+            plugin.getCinematicStorage().save(id, builder.build());
+            sender.sendMessage(plugin.getMessageParser().parse(
+                    "cinematic.set-success",
+                    Map.of("id", id, "option", option, "value", value)));
+        }, () -> sender.sendMessage(
+                plugin.getMessageParser().parse("cinematic.not-found", Map.of("id", id))));
+    }
+
+    // ── Visualize ────────────────────────────────────────────────────────────────
+
+    @Command("splineshot|ss|cam visualize <id>")
+    @CommandDescription("Visualize a cinematic's keyframes and spline path with particles (10 s)")
+    @Permission("splineshot.use")
+    public void onVisualize(Player sender,
+                            @Argument(value = "id", suggestions = "cinematic-ids") String id) {
+        plugin.getCinematicStorage().load(id).ifPresentOrElse(path -> {
+            if (path.getKeyframes().isEmpty()) {
+                sender.sendMessage(plugin.getMessageParser().parse(
+                        "visualizer.no-keyframes", Map.of("id", id)));
+                return;
+            }
+
+            UUID uuid = sender.getUniqueId();
+            PathVisualizer existing = visualizers.remove(uuid);
+            if (existing != null) existing.stop();
+
+            PathVisualizer viz = new PathVisualizer(plugin, sender, path);
+            visualizers.put(uuid, viz);
+            viz.start();
+
+            sender.sendMessage(plugin.getMessageParser().parse(
+                    "visualizer.started", Map.of("id", id)));
+        }, () -> sender.sendMessage(
+                plugin.getMessageParser().parse("cinematic.not-found", Map.of("id", id))));
+    }
+
+    @Command("splineshot|ss|cam stopvisualize")
+    @CommandDescription("Stop an active path visualization")
+    @Permission("splineshot.use")
+    public void onStopVisualize(Player sender) {
+        PathVisualizer viz = visualizers.remove(sender.getUniqueId());
+        if (viz == null || !viz.isRunning()) {
+            sender.sendMessage(plugin.getMessageParser().parse("visualizer.not-running"));
+            return;
+        }
+        viz.stop();
+        sender.sendMessage(plugin.getMessageParser().parse("visualizer.stopped"));
+    }
+
+    // ── List / reload ────────────────────────────────────────────────────────────
 
     @Command("splineshot|ss|cam list")
     @CommandDescription("List all cinematics")
@@ -218,5 +317,56 @@ public final class SplineShotCommand {
         plugin.getMessageParser().reload();
         plugin.getCinematicStorage().reload();
         sender.sendMessage(plugin.getMessageParser().parse("general.reload"));
+    }
+
+    // ── Helpers ──────────────────────────────────────────────────────────────────
+
+    /**
+     * Returns a CinematicBuilder pre-populated with every field from {@code path},
+     * including all existing keyframes. Use this as the base for any mutation so
+     * no option is accidentally dropped.
+     */
+    private CinematicBuilder copyWith(CameraPath path) {
+        CinematicBuilder b = new CinematicBuilder()
+                .interpolator(path.getInterpolator())
+                .duration(path.getDurationTicks())
+                .showPlayers(path.isShowPlayers())
+                .showCinematicPlayer(path.isShowCinematicPlayer())
+                .closeLoop(path.isCloseLoop())
+                .loop(path.isLoop());
+        path.getKeyframes().forEach(b::addKeyframe);
+        return b;
+    }
+
+    private void sendInfoLine(CommandSender sender, String key, String value) {
+        sender.sendMessage(Component.text()
+                .append(Component.text("  " + key + ": ", NamedTextColor.GRAY))
+                .append(Component.text(value, NamedTextColor.WHITE))
+                .build());
+    }
+
+    private static boolean parseBoolean(String value) {
+        if (value.equalsIgnoreCase("true")) return true;
+        if (value.equalsIgnoreCase("false")) return false;
+        throw new IllegalArgumentException("Expected true or false, got: " + value);
+    }
+
+    private static String interpolatorName(Interpolator interpolator) {
+        return switch (interpolator) {
+            case CatmullRomInterpolator ignored -> "CATMULL_ROM";
+            case BezierInterpolator ignored -> "BEZIER";
+            case HermiteInterpolator ignored -> "HERMITE";
+            default -> "LINEAR";
+        };
+    }
+
+    private static Interpolator interpolatorFromName(String name) {
+        return switch (name.toUpperCase()) {
+            case "BEZIER" -> new BezierInterpolator();
+            case "HERMITE" -> new HermiteInterpolator();
+            case "LINEAR" -> new LinearInterpolator();
+            case "CATMULL_ROM" -> new CatmullRomInterpolator();
+            default -> throw new IllegalArgumentException("Unknown interpolation: " + name);
+        };
     }
 }
