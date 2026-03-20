@@ -46,6 +46,14 @@ public class CameraEngine {
             Keyframe kf = keyframes.get(i);
             points[i] = new double[]{kf.x(), kf.y(), kf.z(), kf.yaw(), kf.pitch()};
         }
+        // Unwrap yaw (index 3) so interpolation always takes the shortest arc.
+        // Handles cinematics created before the addkeyframe normalization was added.
+        for (int i = 1; i < points.length; i++) {
+            double delta = points[i][3] - points[i - 1][3];
+            while (delta > 180.0) delta -= 360.0;
+            while (delta < -180.0) delta += 360.0;
+            points[i][3] = points[i - 1][3] + delta;
+        }
 
         Location first = interpolatedLocation(0.0);
         int interpolationDuration = plugin.getConfigManager().getInterpolationDuration();
@@ -85,9 +93,12 @@ public class CameraEngine {
 
     private Location interpolatedLocation(double t) {
         double[] pos = cinematic.getPath().getInterpolator().interpolate(points, t);
+        // TextDisplay pivot is at its feet, but the camera renders at eye level (~1.62).
+        // Add eye height so the stored Y represents the actual camera view position.
+        double eyeHeight = cinematic.getPlayer().getEyeHeight();
         return new Location(
                 cinematic.getPlayer().getWorld(),
-                pos[0], pos[1], pos[2],
+                pos[0], pos[1] + eyeHeight, pos[2],
                 (float) pos[3], (float) pos[4]
         );
     }

@@ -15,18 +15,17 @@ import org.incendo.cloud.annotations.Permission;
 import org.incendo.cloud.annotations.suggestion.Suggestions;
 import org.incendo.cloud.context.CommandContext;
 
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
 
 @SuppressWarnings("unused")
 public final class SplineShotCommand {
 
     private final SplineShotPlugin plugin = SplineShotPlugin.getInstance();
-
     /** Tracks active path visualizations keyed by player UUID. */
-    private final Map<UUID, PathVisualizer> visualizers = new ConcurrentHashMap<>();
+    private final Map<UUID, PathVisualizer> visualizers = new HashMap<>();
 
     @Suggestions("cinematic-ids")
     public List<String> suggestCinematicIds(CommandContext<CommandSender> ctx, String input) {
@@ -50,6 +49,8 @@ public final class SplineShotCommand {
         sender.sendMessage("  /splineshot create <id>");
         sender.sendMessage("  /splineshot delete <id>");
         sender.sendMessage("  /splineshot addkeyframe <id>");
+        sender.sendMessage("  /splineshot visualize <id>");
+        sender.sendMessage("  /splineshot stopvisualize");
         sender.sendMessage("  /splineshot list");
         sender.sendMessage("  /splineshot reload");
     }
@@ -57,7 +58,8 @@ public final class SplineShotCommand {
     @Command("splineshot|ss|cam visualize <id>")
     @CommandDescription("Visualize a cinematic's keyframes and spline path with particles (10 s)")
     @Permission("splineshot.use")
-    public void onVisualize(Player sender, @Argument(value = "id", suggestions = "cinematic-ids") String id) {
+    public void onVisualize(Player sender,
+                            @Argument(value = "id", suggestions = "cinematic-ids") String id) {
         plugin.getCinematicStorage().load(id).ifPresentOrElse(path -> {
             if (path.getKeyframes().isEmpty()) {
                 sender.sendMessage(plugin.getMessageParser().parse(
@@ -140,7 +142,8 @@ public final class SplineShotCommand {
     @Command("splineshot|ss|cam delete <id>")
     @CommandDescription("Delete an existing cinematic")
     @Permission("splineshot.admin")
-    public void onDelete(CommandSender sender, @Argument(value = "id", suggestions = "cinematic-ids") String id) {
+    public void onDelete(CommandSender sender,
+                         @Argument(value = "id", suggestions = "cinematic-ids") String id) {
         if (!plugin.getCinematicStorage().delete(id)) {
             sender.sendMessage(plugin.getMessageParser().parse("cinematic.not-found", Map.of("id", id)));
             return;
@@ -151,14 +154,31 @@ public final class SplineShotCommand {
     @Command("splineshot|ss|cam addkeyframe <id>")
     @CommandDescription("Add a keyframe at your current position to a cinematic")
     @Permission("splineshot.admin")
-    public void onAddKeyframe(Player sender, @Argument(value = "id", suggestions = "cinematic-ids") String id) {
+    public void onAddKeyframe(Player sender,
+                              @Argument(value = "id", suggestions = "cinematic-ids") String id) {
         plugin.getCinematicStorage().load(id).ifPresentOrElse(existing -> {
             Location location = sender.getEyeLocation();
+            float rawYaw = location.getYaw();
+
+            // Normalize yaw so it takes the shortest arc from the previous keyframe.
+            // Without this, a path from yaw=170 to yaw=-170 interpolates 340° the
+            // wrong way instead of 20° the short way.
+            List<Keyframe> prev = existing.getKeyframes();
+            float normalizedYaw = rawYaw;
+            if (!prev.isEmpty()) {
+                float lastYaw = prev.getLast().yaw();
+                float delta = rawYaw - lastYaw;
+                // Wrap delta to [-180, 180]
+                while (delta > 180f) delta -= 360f;
+                while (delta < -180f) delta += 360f;
+                normalizedYaw = lastYaw + delta;
+            }
+
             Keyframe kf = new Keyframe(
                     location.getX(),
                     location.getY(),
                     location.getZ(),
-                    location.getYaw(),
+                    normalizedYaw,
                     location.getPitch(),
                     0L
             );
