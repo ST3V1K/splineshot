@@ -93,7 +93,7 @@ public final class SplineShotPlugin extends JavaPlugin {
         // Repeating task — sends a blank action bar every 2 s to suppress the
         // hotbar text area for players whose HUD is hidden during a cinematic.
         schedulerAdapter.runLocationTimer(
-                getServer().getWorlds().getFirst().getSpawnLocation(),
+                getServer().getWorlds().get(0).getSpawnLocation(),
                 this::tickHudSuppression, 1L, 40L);
 
         getLogger().info("SplineShot by ST3V1K enabled. Folia=" + isFolia);

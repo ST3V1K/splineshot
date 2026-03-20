@@ -32,16 +32,21 @@ public class CinematicManagerImpl implements CinematicManager {
 
     @Override
     public void play(Player player, String cinematicId) {
+        play(player, cinematicId, 1.0);
+    }
+
+    @Override
+    public void play(Player player, String cinematicId, double speedMultiplier) {
         plugin.getCinematicStorage().load(cinematicId).ifPresentOrElse(
                 path -> plugin.getSchedulerAdapter().runAtLocation(
                         player.getLocation(),
-                        () -> startCinematic(player, cinematicId, path)),
+                        () -> startCinematic(player, cinematicId, path, speedMultiplier)),
                 () -> plugin.getLogger().warning("Cinematic not found: " + cinematicId)
         );
     }
 
-    private void startCinematic(Player player, String id, CameraPath path) {
-        ActiveCinematicImpl active = new ActiveCinematicImpl(player, path);
+    private void startCinematic(Player player, String id, CameraPath path, double speedMultiplier) {
+        ActiveCinematicImpl active = new ActiveCinematicImpl(player, path, speedMultiplier);
 
         CinematicStartEvent event = new CinematicStartEvent(player, active);
         plugin.getServer().getPluginManager().callEvent(event);

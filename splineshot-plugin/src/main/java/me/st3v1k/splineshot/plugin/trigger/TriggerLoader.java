@@ -74,12 +74,15 @@ public final class TriggerLoader {
         boolean once = sec.getBoolean("once", false);
         String permission = sec.getString("permission", "");
         boolean cancelIfPlaying = sec.getBoolean("cancel-if-playing", true);
+        double speed = sec.getDouble("speed", 1.0);
 
         return switch (type) {
-            case "REGION_ENTER" -> buildRegionEnter(id, cinematicId, sec, cooldown, once, permission, cancelIfPlaying);
+            case "REGION_ENTER" ->
+                    buildRegionEnter(id, cinematicId, sec, cooldown, once, permission, cancelIfPlaying, speed);
             case "BLOCK_INTERACT" ->
-                    buildBlockInteract(id, cinematicId, sec, cooldown, once, permission, cancelIfPlaying);
-            case "COMMAND" -> new CommandTrigger(id, cinematicId, plugin, cooldown, once, permission, cancelIfPlaying);
+                    buildBlockInteract(id, cinematicId, sec, cooldown, once, permission, cancelIfPlaying, speed);
+            case "COMMAND" ->
+                    new CommandTrigger(id, cinematicId, plugin, cooldown, once, permission, cancelIfPlaying, speed);
             default -> {
                 plugin.getLogger().warning("Trigger '" + id + "' has unknown type '" + type + "' — skipping.");
                 yield null;
@@ -90,7 +93,8 @@ public final class TriggerLoader {
     private RegionEnterTrigger buildRegionEnter(String id, String cinematicId,
                                                 ConfigurationSection sec,
                                                 int cooldown, boolean once,
-                                                String permission, boolean cancelIfPlaying) {
+                                                String permission, boolean cancelIfPlaying,
+                                                double speed) {
         String worldName = sec.getString("world", "");
         World world = requireWorld(id, worldName);
 
@@ -100,14 +104,14 @@ public final class TriggerLoader {
         if (max.size() < 3) throw new IllegalArgumentException("'max' must have 3 values [x, y, z]");
 
         return new RegionEnterTrigger(id, cinematicId, plugin, cooldown, once, permission, cancelIfPlaying,
-                world, min.get(0), min.get(1), min.get(2),
-                max.get(0), max.get(1), max.get(2));
+                speed, world, min.get(0), min.get(1), min.get(2), max.get(0), max.get(1), max.get(2));
     }
 
     private BlockInteractTrigger buildBlockInteract(String id, String cinematicId,
                                                     ConfigurationSection sec,
                                                     int cooldown, boolean once,
-                                                    String permission, boolean cancelIfPlaying) {
+                                                    String permission, boolean cancelIfPlaying,
+                                                    double speed) {
         String worldName = sec.getString("world", "");
         World world = requireWorld(id, worldName);
 
@@ -116,7 +120,7 @@ public final class TriggerLoader {
         int z = sec.getInt("z");
 
         return new BlockInteractTrigger(id, cinematicId, plugin, cooldown, once, permission, cancelIfPlaying,
-                world, x, y, z);
+                speed, world, x, y, z);
     }
 
     private World requireWorld(String triggerId, String worldName) {

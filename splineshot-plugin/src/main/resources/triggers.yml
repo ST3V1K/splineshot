@@ -9,6 +9,7 @@
 #   once:             If true, fires at most once per player, ever — persisted across restarts (default: false)
 #   permission:       Optional permission node required to activate — empty string = anyone (default: "")
 #   cancel-if-playing: Skip if the player is already watching a cinematic (default: true)
+#   speed:            Playback speed multiplier — 1.0 = normal, 2.0 = twice as fast, 0.5 = half speed (default: 1.0)
 #
 # Use /ss trigger <id> <player> to fire any trigger manually regardless of type.
 # Use /ss triggers to list all loaded triggers and their status.

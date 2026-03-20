@@ -77,7 +77,7 @@ public class CameraEngine {
         }
 
         cinematic.tick();
-        long elapsed = cinematic.getElapsedTicks();
+        double elapsed = cinematic.getElapsedTime();
         CameraPath path = cinematic.getPath();
 
         // Detect keyframe boundary crossings and apply per-keyframe overrides.

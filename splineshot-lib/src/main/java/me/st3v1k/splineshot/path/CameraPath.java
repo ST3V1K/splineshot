@@ -2,6 +2,7 @@ package me.st3v1k.splineshot.path;
 
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
+import me.st3v1k.splineshot.easing.EasingFunction;
 import me.st3v1k.splineshot.interpolation.Interpolator;
 import me.st3v1k.splineshot.keyframe.Keyframe;
 
@@ -155,7 +156,7 @@ public class CameraPath {
         return segInterp.interpolate(neighborhood, remapped);
     }
 
-    // ── Custom timing ─────────────────────────────────────────────────────────────
+    // ── Custom timing + easing ────────────────────────────────────────────────────
 
     /**
      * Returns {@code true} if any keyframe beyond the first has a non-zero
@@ -166,52 +167,80 @@ public class CameraPath {
     }
 
     /**
-     * Maps {@code elapsedTicks} to an interpolation-space {@code t ∈ [0, 1]}.
-     *
-     * <p>With uniform timing (all tickOffsets 0) this is simply
-     * {@code elapsedTicks / durationTicks}.  With custom timing the animation is
-     * divided into segments; the camera moves faster or slower between individual
-     * keyframes without changing the shape of the spline.
+     * Returns {@code true} if any keyframe has an explicit {@link EasingFunction} set.
      */
-    public double tickToT(long elapsedTicks) {
+    public boolean hasCustomEasing() {
+        return keyframes.stream().anyMatch(kf -> kf.easing() != null);
+    }
+
+    /**
+     * Maps {@code elapsedTime} (in ticks, may be fractional due to speed multiplier) to
+     * an interpolation-space {@code t ∈ [0, 1]}.
+     *
+     * <p>Per-segment easing is applied to the local progress within each segment before
+     * combining into the global {@code t}. This controls the speed profile along the spline
+     * without changing its geometric shape.
+     *
+     * <p>With uniform timing and no easing this reduces to {@code elapsedTime / durationTicks}.
+     */
+    public double tickToT(double elapsedTime) {
         int n = keyframes.size();
         if (n < 2) return 0.0;
-        if (!hasCustomTiming()) {
-            return Math.min(1.0, (double) elapsedTicks / durationTicks);
+
+        // Fast path: no custom timing, no easing
+        if (!hasCustomTiming() && !hasCustomEasing()) {
+            return Math.min(1.0, elapsedTime / durationTicks);
         }
 
         int numSegments = closeLoop ? n : n - 1;
-        long T = Math.min(Math.max(elapsedTicks, 0), durationTicks);
+        double T = Math.min(Math.max(elapsedTime, 0), durationTicks);
 
         for (int i = 0; i < numSegments; i++) {
-            long segStart = keyframes.get(i).tickOffset();
-            long segEnd = (i + 1 < n) ? keyframes.get(i + 1).tickOffset() : durationTicks;
-            if (segEnd == 0) segEnd = durationTicks;
+            double segStart, segEnd;
+            if (hasCustomTiming()) {
+                segStart = keyframes.get(i).tickOffset();
+                int nextIdx = i + 1;
+                segEnd = (nextIdx < n && keyframes.get(nextIdx).tickOffset() > 0)
+                        ? keyframes.get(nextIdx).tickOffset()
+                        : durationTicks;
+            } else {
+                // Uniform segment distribution
+                segStart = (double) durationTicks * i / numSegments;
+                segEnd = (double) durationTicks * (i + 1) / numSegments;
+            }
+
             if (T <= segEnd || i == numSegments - 1) {
                 double localT = segEnd > segStart
-                        ? (double) (T - segStart) / (segEnd - segStart)
+                        ? (T - segStart) / (segEnd - segStart)
                         : 1.0;
-                return (i + Math.min(1.0, Math.max(0.0, localT))) / numSegments;
+                localT = Math.min(1.0, Math.max(0.0, localT));
+
+                // Apply per-segment easing — shapes the speed profile within this segment
+                EasingFunction ef = keyframes.get(i).effectiveEasing();
+                localT = ef.apply(localT);
+
+                return (i + localT) / numSegments;
             }
         }
         return 1.0;
     }
 
     /**
-     * Returns the index of the most recently entered keyframe for the given elapsed-tick
-     * position.  Used by {@code CameraEngine} to detect segment boundary crossings and
-     * apply per-keyframe overrides.
+     * Returns the index of the most recently entered keyframe for the given elapsed time.
+     * Used by {@code CameraEngine} to detect segment boundary crossings.
+     *
+     * @param elapsedTime elapsed ticks (fractional due to speed multiplier)
      */
-    public int currentKeyframeIndex(long elapsedTicks) {
+    public int currentKeyframeIndex(double elapsedTime) {
         int n = keyframes.size();
         if (n == 0) return 0;
         if (!hasCustomTiming()) {
             int numSegments = closeLoop ? n : Math.max(1, n - 1);
-            double progress = Math.min(1.0, (double) elapsedTicks / durationTicks);
+            double progress = Math.min(1.0, elapsedTime / durationTicks);
             return Math.min(n - 1, (int) (progress * numSegments));
         }
         for (int i = n - 1; i >= 0; i--) {
-            if (keyframes.get(i).tickOffset() <= elapsedTicks) return i;
+            if (keyframes.get(i).tickOffset() <= elapsedTime) return i;
         }
         return 0;
     }

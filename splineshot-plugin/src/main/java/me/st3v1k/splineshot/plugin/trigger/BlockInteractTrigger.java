@@ -35,8 +35,9 @@ public class BlockInteractTrigger extends AbstractTrigger {
     public BlockInteractTrigger(String id, String cinematicId, SplineShotPlugin plugin,
                                 int cooldownSeconds, boolean once,
                                 String permission, boolean cancelIfPlaying,
+                                double speedMultiplier,
                                 World world, int blockX, int blockY, int blockZ) {
-        super(id, cinematicId, plugin, cooldownSeconds, once, permission, cancelIfPlaying);
+        super(id, cinematicId, plugin, cooldownSeconds, once, permission, cancelIfPlaying, speedMultiplier);
         this.world = world;
         this.blockX = blockX;
         this.blockY = blockY;

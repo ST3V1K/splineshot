@@ -1,6 +1,7 @@
 package me.st3v1k.splineshot.plugin.command;
 
 import me.st3v1k.splineshot.api.builder.CinematicBuilder;
+import me.st3v1k.splineshot.easing.EasingFunction;
 import me.st3v1k.splineshot.interpolation.Interpolator;
 import me.st3v1k.splineshot.keyframe.Keyframe;
 import me.st3v1k.splineshot.path.CameraPath;
@@ -42,7 +43,7 @@ public final class SplineShotCommand {
     private static final Set<String> KEYFRAME_OPTIONS = Set.of(
             "x", "y", "z", "yaw", "pitch",
             "position", "rotation", "transform",
-            "tick", "interpolation", "show-players", "show-cinematic-player"
+            "tick", "interpolation", "easing", "show-players", "show-cinematic-player"
     );
 
     /** Options that require a Player sender (accept "here" or numeric coords). */
@@ -93,6 +94,7 @@ public final class SplineShotCommand {
         String option = ctx.getOrDefault("option", "");
         return switch (option) {
             case "interpolation" -> List.of("CATMULL_ROM", "BEZIER", "HERMITE", "LINEAR", "inherit");
+            case "easing" -> List.of("NONE", "EASE_IN", "EASE_OUT", "EASE_IN_OUT", "EASE_IN_OUT_SMOOTH", "inherit");
             case "tick" -> List.of("20", "50", "100");
             case "x", "y", "z", "yaw", "pitch" -> List.of("here");
             case "position", "rotation", "transform" -> List.of("here");
@@ -117,6 +119,7 @@ public final class SplineShotCommand {
         plugin.sendMessage(sender, plugin.getMessageParser().getPrefix());
         sender.sendMessage("  /splineshot play <id>");
         sender.sendMessage("  /splineshot play <id> <player>");
+        sender.sendMessage("  /splineshot play <id> <player> <speed>");
         sender.sendMessage("  /splineshot stop");
         sender.sendMessage("  /splineshot stop <player>");
         sender.sendMessage("  /splineshot create <id>");
@@ -153,9 +156,32 @@ public final class SplineShotCommand {
         plugin.getMessageParser().send(sender, "cinematic.started", Map.of("id", id));
     }
 
-    @Command("splineshot|ss|cam stop")
-    @CommandDescription("Stop the currently playing cinematic")
-    @Permission("splineshot.use")
+    @Command("splineshot|ss|cam play <id> <player> <speed>")
+    @CommandDescription("Play a cinematic for another player at a custom speed")
+    @Permission("splineshot.admin")
+    public void onPlayForSpeed(CommandSender sender,
+                               @Argument(value = "id", suggestions = "cinematic-ids") String id,
+                               @Argument("player") Player target,
+                               @Argument("speed") double speed) {
+        if (speed <= 0) {
+            plugin.getMessageParser().send(sender, "cinematic.invalid-speed");
+            return;
+        }
+        if (plugin.getCinematicManager().isPlaying(target)) {
+            plugin.getMessageParser().send(sender, "cinematic.already-playing-other",
+                    Map.of("player", target.getName()));
+            return;
+        }
+        if (plugin.getCinematicStorage().load(id).isEmpty()) {
+            plugin.getMessageParser().send(sender, "cinematic.not-found", Map.of("id", id));
+            return;
+        }
+        plugin.getCinematicManager().play(target, id, speed);
+        plugin.getMessageParser().send(sender, "cinematic.started-for",
+                Map.of("id", id, "player", target.getName()));
+        plugin.getMessageParser().send(target, "cinematic.started", Map.of("id", id));
+    }
+
     public void onStop(Player sender) {
         if (!plugin.getCinematicManager().isPlaying(sender)) {
             plugin.getMessageParser().send(sender, "cinematic.not-playing");
@@ -334,6 +360,9 @@ public final class SplineShotCommand {
                             "  interp=" + CinematicSerializer.interpolatorName(kf.interpolation()),
                             NamedTextColor.GREEN));
                 }
+                if (kf.easing() != null) {
+                    line.append(Component.text("  easing=" + kf.easing().name(), NamedTextColor.LIGHT_PURPLE));
+                }
                 if (kf.showPlayers() != null) {
                     line.append(Component.text("  show-players=" + kf.showPlayers(), NamedTextColor.YELLOW));
                 }
@@ -392,50 +421,50 @@ public final class SplineShotCommand {
                                 ? ((Player) sender).getLocation().getX()
                                 : Double.parseDouble(value);
                         yield new Keyframe(x, old.y(), old.z(), old.yaw(), old.pitch(),
-                                old.tickOffset(), old.interpolation(), old.showPlayers(), old.showCinematicPlayer());
+                                old.tickOffset(), old.interpolation(), old.easing(), old.showPlayers(), old.showCinematicPlayer());
                     }
                     case "y" -> {
                         double y = value.equalsIgnoreCase("here")
                                 ? ((Player) sender).getLocation().getY()
                                 : Double.parseDouble(value);
                         yield new Keyframe(old.x(), y, old.z(), old.yaw(), old.pitch(),
-                                old.tickOffset(), old.interpolation(), old.showPlayers(), old.showCinematicPlayer());
+                                old.tickOffset(), old.interpolation(), old.easing(), old.showPlayers(), old.showCinematicPlayer());
                     }
                     case "z" -> {
                         double z = value.equalsIgnoreCase("here")
                                 ? ((Player) sender).getLocation().getZ()
                                 : Double.parseDouble(value);
                         yield new Keyframe(old.x(), old.y(), z, old.yaw(), old.pitch(),
-                                old.tickOffset(), old.interpolation(), old.showPlayers(), old.showCinematicPlayer());
+                                old.tickOffset(), old.interpolation(), old.easing(), old.showPlayers(), old.showCinematicPlayer());
                     }
                     case "yaw" -> {
                         float yaw = value.equalsIgnoreCase("here")
                                 ? ((Player) sender).getLocation().getYaw()
                                 : Float.parseFloat(value);
                         yield new Keyframe(old.x(), old.y(), old.z(), yaw, old.pitch(),
-                                old.tickOffset(), old.interpolation(), old.showPlayers(), old.showCinematicPlayer());
+                                old.tickOffset(), old.interpolation(), old.easing(), old.showPlayers(), old.showCinematicPlayer());
                     }
                     case "pitch" -> {
                         float pitch = value.equalsIgnoreCase("here")
                                 ? ((Player) sender).getLocation().getPitch()
                                 : Float.parseFloat(value);
                         yield new Keyframe(old.x(), old.y(), old.z(), old.yaw(), pitch,
-                                old.tickOffset(), old.interpolation(), old.showPlayers(), old.showCinematicPlayer());
+                                old.tickOffset(), old.interpolation(), old.easing(), old.showPlayers(), old.showCinematicPlayer());
                     }
                     case "position" -> {
                         org.bukkit.Location loc = ((Player) sender).getLocation();
                         yield new Keyframe(loc.getX(), loc.getY(), loc.getZ(), old.yaw(), old.pitch(),
-                                old.tickOffset(), old.interpolation(), old.showPlayers(), old.showCinematicPlayer());
+                                old.tickOffset(), old.interpolation(), old.easing(), old.showPlayers(), old.showCinematicPlayer());
                     }
                     case "rotation" -> {
                         org.bukkit.Location loc = ((Player) sender).getLocation();
                         yield new Keyframe(old.x(), old.y(), old.z(), loc.getYaw(), loc.getPitch(),
-                                old.tickOffset(), old.interpolation(), old.showPlayers(), old.showCinematicPlayer());
+                                old.tickOffset(), old.interpolation(), old.easing(), old.showPlayers(), old.showCinematicPlayer());
                     }
                     case "transform" -> {
                         org.bukkit.Location loc = ((Player) sender).getLocation();
                         yield new Keyframe(loc.getX(), loc.getY(), loc.getZ(), loc.getYaw(), loc.getPitch(),
-                                old.tickOffset(), old.interpolation(), old.showPlayers(), old.showCinematicPlayer());
+                                old.tickOffset(), old.interpolation(), old.easing(), old.showPlayers(), old.showCinematicPlayer());
                     }
                     case "tick" -> {
                         long tick = Long.parseLong(value);
@@ -457,17 +486,20 @@ public final class SplineShotCommand {
                                     "tick must be <= cinematic duration (" +
                                             existing.getDurationTicks() + ")");
                         yield new Keyframe(old.x(), old.y(), old.z(), old.yaw(), old.pitch(),
-                                tick, old.interpolation(), old.showPlayers(), old.showCinematicPlayer());
+                                tick, old.interpolation(), old.easing(), old.showPlayers(), old.showCinematicPlayer());
                     }
                     case "interpolation" -> new Keyframe(old.x(), old.y(), old.z(), old.yaw(), old.pitch(),
                             old.tickOffset(), parseInterpolatorOrInherit(value),
-                            old.showPlayers(), old.showCinematicPlayer());
+                            old.easing(), old.showPlayers(), old.showCinematicPlayer());
+                    case "easing" -> new Keyframe(old.x(), old.y(), old.z(), old.yaw(), old.pitch(),
+                            old.tickOffset(), old.interpolation(),
+                            parseEasingOrInherit(value), old.showPlayers(), old.showCinematicPlayer());
                     case "show-players" -> new Keyframe(old.x(), old.y(), old.z(), old.yaw(), old.pitch(),
                             old.tickOffset(), old.interpolation(),
-                            parseBooleanOrInherit(value), old.showCinematicPlayer());
+                            old.easing(), parseBooleanOrInherit(value), old.showCinematicPlayer());
                     case "show-cinematic-player" -> new Keyframe(old.x(), old.y(), old.z(), old.yaw(),
                             old.pitch(), old.tickOffset(), old.interpolation(),
-                            old.showPlayers(), parseBooleanOrInherit(value));
+                            old.easing(), old.showPlayers(), parseBooleanOrInherit(value));
                     default -> throw new IllegalArgumentException("Unknown option: " + option);
                 };
             } catch (IllegalArgumentException e) {
@@ -630,6 +662,7 @@ public final class SplineShotCommand {
                 if (at != null) {
                     detail = " [cooldown=" + at.getCooldownSeconds() + "s"
                             + (at.isOnce() ? ", once" : "")
+                            + (at.getSpeedMultiplier() != 1.0 ? ", speed=" + at.getSpeedMultiplier() + "x" : "")
                             + (!at.getPermission().isEmpty() ? ", perm=" + at.getPermission() : "")
                             + "]";
                 }
@@ -741,5 +774,10 @@ public final class SplineShotCommand {
     private static Interpolator parseInterpolatorOrInherit(String value) {
         if (value.equalsIgnoreCase("inherit")) return null;
         return Interpolator.fromName(value);
+    }
+
+    private static EasingFunction parseEasingOrInherit(String value) {
+        if (value.equalsIgnoreCase("inherit")) return null;
+        return CinematicSerializer.easingFromName(value);
     }
 }

@@ -26,8 +26,9 @@ public class CommandTrigger extends AbstractTrigger {
 
     public CommandTrigger(String id, String cinematicId, SplineShotPlugin plugin,
                           int cooldownSeconds, boolean once,
-                          String permission, boolean cancelIfPlaying) {
-        super(id, cinematicId, plugin, cooldownSeconds, once, permission, cancelIfPlaying);
+                          String permission, boolean cancelIfPlaying,
+                          double speedMultiplier) {
+        super(id, cinematicId, plugin, cooldownSeconds, once, permission, cancelIfPlaying, speedMultiplier);
     }
 
     /** No event listeners to register — activation is via command. */

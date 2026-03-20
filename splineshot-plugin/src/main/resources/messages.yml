@@ -27,7 +27,7 @@ cinematic:
   none: '<yellow>No cinematics found.'
   set-success: '<green>Set <yellow><option></yellow> = <white><value></white> on <yellow><id></yellow>.'
   set-invalid-option: '<red>Unknown option <yellow><option></yellow>. Valid: interpolation, duration, show-players, show-cinematic-player, show-npc-to-others, close-loop, loop.'
-  set-invalid-value: '<red>Invalid value <yellow><value></yellow> for option <yellow><option></yellow>.'
+  invalid-speed: '<red>Speed must be greater than 0.'
 
 keyframe:
   added: '<green>Keyframe added at your current position.'
@@ -35,7 +35,7 @@ keyframe:
   none: '<red>This cinematic has no keyframes.'
   out-of-range: '<red>Index <yellow><index></yellow> is out of range (0–<max>).'
   set-success: '<green>Keyframe <yellow>#<index></yellow>: set <yellow><option></yellow> = <white><value></white>.'
-  set-invalid-option: '<red>Unknown keyframe option <yellow><option></yellow>. Valid: x, y, z, yaw, pitch, position, rotation, transform, tick, interpolation, show-players, show-cinematic-player.'
+  set-invalid-option: '<red>Unknown keyframe option <yellow><option></yellow>. Valid: x, y, z, yaw, pitch, position, rotation, transform, tick, interpolation, easing, show-players, show-cinematic-player.'
   set-invalid-value: '<red>Invalid value <yellow><value></yellow> for <yellow><option></yellow>: <gray><reason></gray>.'
 
 visualizer:

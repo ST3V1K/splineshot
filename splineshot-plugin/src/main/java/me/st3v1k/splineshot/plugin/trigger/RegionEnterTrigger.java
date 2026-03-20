@@ -46,10 +46,11 @@ public class RegionEnterTrigger extends AbstractTrigger {
     public RegionEnterTrigger(String id, String cinematicId, SplineShotPlugin plugin,
                               int cooldownSeconds, boolean once,
                               String permission, boolean cancelIfPlaying,
+                              double speedMultiplier,
                               World world,
                               double minX, double minY, double minZ,
                               double maxX, double maxY, double maxZ) {
-        super(id, cinematicId, plugin, cooldownSeconds, once, permission, cancelIfPlaying);
+        super(id, cinematicId, plugin, cooldownSeconds, once, permission, cancelIfPlaying, speedMultiplier);
         this.world = world;
         // Normalize so min < max regardless of how the user wrote them in YAML
         this.minX = Math.min(minX, maxX);

@@ -1,5 +1,6 @@
 package me.st3v1k.splineshot.plugin.storage;
 
+import me.st3v1k.splineshot.easing.EasingFunction;
 import me.st3v1k.splineshot.interpolation.BezierInterpolator;
 import me.st3v1k.splineshot.interpolation.CatmullRomInterpolator;
 import me.st3v1k.splineshot.interpolation.HermiteInterpolator;
@@ -41,6 +42,7 @@ public final class CinematicSerializer {
             section.set("tick-offset", kf.tickOffset());
             // Only write overrides that are explicitly set (null = omit = inherit)
             if (kf.interpolation() != null) section.set("interpolation", interpolatorName(kf.interpolation()));
+            if (kf.easing() != null) section.set("easing", kf.easing().name());
             if (kf.showPlayers() != null) section.set("show-players", kf.showPlayers());
             if (kf.showCinematicPlayer() != null) section.set("show-cinematic-player", kf.showCinematicPlayer());
         }
@@ -69,6 +71,8 @@ public final class CinematicSerializer {
                             // Per-keyframe overrides: absent key → null → inherit from path
                             Interpolator kfInterp = kf.isSet("interpolation")
                                     ? Interpolator.fromName(kf.getString("interpolation", "CATMULL_ROM")) : null;
+                            EasingFunction kfEasing = kf.isSet("easing")
+                                    ? easingFromName(kf.getString("easing", "NONE")) : null;
                             Boolean kfShowPlayers = kf.isSet("show-players")
                                     ? kf.getBoolean("show-players") : null;
                             Boolean kfShowCinematicPlayer = kf.isSet("show-cinematic-player")
@@ -81,6 +85,7 @@ public final class CinematicSerializer {
                                     (float) kf.getDouble("pitch"),
                                     kf.getLong("tick-offset"),
                                     kfInterp,
+                                    kfEasing,
                                     kfShowPlayers,
                                     kfShowCinematicPlayer
                             ));
@@ -103,5 +108,14 @@ public final class CinematicSerializer {
             case HermiteInterpolator ignored -> "HERMITE";
             default -> "LINEAR";
         };
+    }
+
+    public static EasingFunction easingFromName(String name) {
+        try {
+            return EasingFunction.valueOf(name.toUpperCase());
+        } catch (IllegalArgumentException e) {
+            throw new IllegalArgumentException("Unknown easing function: " + name +
+                    ". Valid values: NONE, EASE_IN, EASE_OUT, EASE_IN_OUT, EASE_IN_OUT_SMOOTH");
+        }
     }
 }

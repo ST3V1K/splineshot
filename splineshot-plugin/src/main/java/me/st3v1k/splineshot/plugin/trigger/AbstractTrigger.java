@@ -61,9 +61,13 @@ public abstract class AbstractTrigger implements CinematicTrigger, Listener {
 
     // ────────────────────────────────────────────────────────────────────────────
 
+    /** Speed multiplier for the cinematic when fired by this trigger. 1.0 = normal. */
+    private final double speedMultiplier;
+
     protected AbstractTrigger(String id, String cinematicId, SplineShotPlugin plugin,
                               int cooldownSeconds, boolean once,
-                              String permission, boolean cancelIfPlaying) {
+                              String permission, boolean cancelIfPlaying,
+                              double speedMultiplier) {
         this.id = id;
         this.cinematicId = cinematicId;
         this.plugin = plugin;
@@ -71,6 +75,7 @@ public abstract class AbstractTrigger implements CinematicTrigger, Listener {
         this.once = once;
         this.permission = permission;
         this.cancelIfPlaying = cancelIfPlaying;
+        this.speedMultiplier = speedMultiplier;
     }
 
     // ── CinematicTrigger ─────────────────────────────────────────────────────────
@@ -123,7 +128,7 @@ public abstract class AbstractTrigger implements CinematicTrigger, Listener {
         // Ensure the cinematic is started on the correct region thread (Folia safety).
         plugin.getSchedulerAdapter().runAtLocation(
                 player.getLocation(),
-                () -> plugin.getCinematicManager().play(player, cinematicId));
+                () -> plugin.getCinematicManager().play(player, cinematicId, speedMultiplier));
     }
 
     @Override
@@ -176,5 +181,9 @@ public abstract class AbstractTrigger implements CinematicTrigger, Listener {
 
     public boolean isCancelIfPlaying() {
         return cancelIfPlaying;
+    }
+
+    public double getSpeedMultiplier() {
+        return speedMultiplier;
     }
 }
