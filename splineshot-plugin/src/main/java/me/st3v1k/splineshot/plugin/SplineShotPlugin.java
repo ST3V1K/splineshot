@@ -19,7 +19,6 @@ import me.st3v1k.splineshot.plugin.trigger.TriggerRegistryImpl;
 import net.kyori.adventure.audience.Audience;
 import net.kyori.adventure.platform.bukkit.BukkitAudiences;
 import net.kyori.adventure.text.Component;
-import net.kyori.adventure.title.Title;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.java.JavaPlugin;
@@ -142,7 +141,6 @@ public final class SplineShotPlugin extends JavaPlugin {
      * Hides the HUD for a player entering a cinematic — clears title and action bar.
      */
     public void hideHud(Player player) {
-        audiences.player(player).showTitle(Title.title(Component.empty(), Component.empty()));
         audiences.player(player).sendActionBar(Component.empty());
     }
 

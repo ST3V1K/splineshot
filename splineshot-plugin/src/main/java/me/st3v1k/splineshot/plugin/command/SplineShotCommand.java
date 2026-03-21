@@ -1,20 +1,25 @@
 package me.st3v1k.splineshot.plugin.command;
 
+import me.st3v1k.splineshot.action.CommandAction;
+import me.st3v1k.splineshot.action.KeyframeAction;
+import me.st3v1k.splineshot.action.SoundAction;
+import me.st3v1k.splineshot.action.TitleAction;
 import me.st3v1k.splineshot.api.builder.CinematicBuilder;
 import me.st3v1k.splineshot.easing.EasingFunction;
 import me.st3v1k.splineshot.interpolation.Interpolator;
 import me.st3v1k.splineshot.keyframe.Keyframe;
 import me.st3v1k.splineshot.path.CameraPath;
 import me.st3v1k.splineshot.plugin.SplineShotPlugin;
-import me.st3v1k.splineshot.plugin.storage.CinematicSerializer;
 import me.st3v1k.splineshot.plugin.trigger.AbstractTrigger;
 import me.st3v1k.splineshot.plugin.trigger.BlockInteractTrigger;
 import me.st3v1k.splineshot.plugin.trigger.CommandTrigger;
 import me.st3v1k.splineshot.plugin.trigger.RegionEnterTrigger;
 import me.st3v1k.splineshot.plugin.visualizer.PathVisualizer;
+import me.st3v1k.splineshot.subtitle.SubtitleEntry;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.format.TextDecoration;
+import org.bukkit.Location;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 import org.incendo.cloud.annotations.Argument;
@@ -128,6 +133,11 @@ public final class SplineShotCommand {
         sender.sendMessage("  /splineshot removekeyframe <id> <index>");
         sender.sendMessage("  /splineshot keyframes <id>");
         sender.sendMessage("  /splineshot setkeyframe <id> <index> <option> <value>");
+        sender.sendMessage("  /splineshot addaction command|sound|title <id> <index> <value>");
+        sender.sendMessage("  /splineshot removeaction <id> <index> <actionIndex>");
+        sender.sendMessage("  /splineshot subtitles <id>");
+        sender.sendMessage("  /splineshot addsubtitle <id> <tick> <text>");
+        sender.sendMessage("  /splineshot removesubtitle <id> <index>");
         sender.sendMessage("  /splineshot info <id>");
         sender.sendMessage("  /splineshot set <id> <option> <value>");
         sender.sendMessage("  /splineshot visualize <id>");
@@ -268,7 +278,8 @@ public final class SplineShotCommand {
     public void onAddKeyframe(Player sender,
                               @Argument(value = "id", suggestions = "cinematic-ids") String id) {
         plugin.getCinematicStorage().load(id).ifPresentOrElse(existing -> {
-            float rawYaw = sender.getLocation().getYaw();
+            Location location = sender.getEyeLocation();
+            float rawYaw = location.getYaw();
 
             // Normalize yaw so it takes the shortest arc from the previous keyframe.
             List<Keyframe> prev = existing.getKeyframes();
@@ -282,11 +293,11 @@ public final class SplineShotCommand {
             }
 
             Keyframe kf = new Keyframe(
-                    sender.getLocation().getX(),
-                    sender.getLocation().getY(),
-                    sender.getLocation().getZ(),
+                    location.getX(),
+                    location.getY(),
+                    location.getZ(),
                     normalizedYaw,
-                    sender.getLocation().getPitch(),
+                    location.getPitch(),
                     0L
             );
 
@@ -357,7 +368,7 @@ public final class SplineShotCommand {
                 }
                 if (kf.interpolation() != null) {
                     line.append(Component.text(
-                            "  interp=" + CinematicSerializer.interpolatorName(kf.interpolation()),
+                            "  interp=" + kf.interpolation().getName(),
                             NamedTextColor.GREEN));
                 }
                 if (kf.easing() != null) {
@@ -421,50 +432,50 @@ public final class SplineShotCommand {
                                 ? ((Player) sender).getLocation().getX()
                                 : Double.parseDouble(value);
                         yield new Keyframe(x, old.y(), old.z(), old.yaw(), old.pitch(),
-                                old.tickOffset(), old.interpolation(), old.easing(), old.showPlayers(), old.showCinematicPlayer());
+                                old.tickOffset(), old.interpolation(), old.easing(), old.showPlayers(), old.showCinematicPlayer(), old.actions());
                     }
                     case "y" -> {
                         double y = value.equalsIgnoreCase("here")
                                 ? ((Player) sender).getLocation().getY()
                                 : Double.parseDouble(value);
                         yield new Keyframe(old.x(), y, old.z(), old.yaw(), old.pitch(),
-                                old.tickOffset(), old.interpolation(), old.easing(), old.showPlayers(), old.showCinematicPlayer());
+                                old.tickOffset(), old.interpolation(), old.easing(), old.showPlayers(), old.showCinematicPlayer(), old.actions());
                     }
                     case "z" -> {
                         double z = value.equalsIgnoreCase("here")
                                 ? ((Player) sender).getLocation().getZ()
                                 : Double.parseDouble(value);
                         yield new Keyframe(old.x(), old.y(), z, old.yaw(), old.pitch(),
-                                old.tickOffset(), old.interpolation(), old.easing(), old.showPlayers(), old.showCinematicPlayer());
+                                old.tickOffset(), old.interpolation(), old.easing(), old.showPlayers(), old.showCinematicPlayer(), old.actions());
                     }
                     case "yaw" -> {
                         float yaw = value.equalsIgnoreCase("here")
                                 ? ((Player) sender).getLocation().getYaw()
                                 : Float.parseFloat(value);
                         yield new Keyframe(old.x(), old.y(), old.z(), yaw, old.pitch(),
-                                old.tickOffset(), old.interpolation(), old.easing(), old.showPlayers(), old.showCinematicPlayer());
+                                old.tickOffset(), old.interpolation(), old.easing(), old.showPlayers(), old.showCinematicPlayer(), old.actions());
                     }
                     case "pitch" -> {
                         float pitch = value.equalsIgnoreCase("here")
                                 ? ((Player) sender).getLocation().getPitch()
                                 : Float.parseFloat(value);
                         yield new Keyframe(old.x(), old.y(), old.z(), old.yaw(), pitch,
-                                old.tickOffset(), old.interpolation(), old.easing(), old.showPlayers(), old.showCinematicPlayer());
+                                old.tickOffset(), old.interpolation(), old.easing(), old.showPlayers(), old.showCinematicPlayer(), old.actions());
                     }
                     case "position" -> {
                         org.bukkit.Location loc = ((Player) sender).getLocation();
                         yield new Keyframe(loc.getX(), loc.getY(), loc.getZ(), old.yaw(), old.pitch(),
-                                old.tickOffset(), old.interpolation(), old.easing(), old.showPlayers(), old.showCinematicPlayer());
+                                old.tickOffset(), old.interpolation(), old.easing(), old.showPlayers(), old.showCinematicPlayer(), old.actions());
                     }
                     case "rotation" -> {
                         org.bukkit.Location loc = ((Player) sender).getLocation();
                         yield new Keyframe(old.x(), old.y(), old.z(), loc.getYaw(), loc.getPitch(),
-                                old.tickOffset(), old.interpolation(), old.easing(), old.showPlayers(), old.showCinematicPlayer());
+                                old.tickOffset(), old.interpolation(), old.easing(), old.showPlayers(), old.showCinematicPlayer(), old.actions());
                     }
                     case "transform" -> {
                         org.bukkit.Location loc = ((Player) sender).getLocation();
                         yield new Keyframe(loc.getX(), loc.getY(), loc.getZ(), loc.getYaw(), loc.getPitch(),
-                                old.tickOffset(), old.interpolation(), old.easing(), old.showPlayers(), old.showCinematicPlayer());
+                                old.tickOffset(), old.interpolation(), old.easing(), old.showPlayers(), old.showCinematicPlayer(), old.actions());
                     }
                     case "tick" -> {
                         long tick = Long.parseLong(value);
@@ -486,20 +497,20 @@ public final class SplineShotCommand {
                                     "tick must be <= cinematic duration (" +
                                             existing.getDurationTicks() + ")");
                         yield new Keyframe(old.x(), old.y(), old.z(), old.yaw(), old.pitch(),
-                                tick, old.interpolation(), old.easing(), old.showPlayers(), old.showCinematicPlayer());
+                                tick, old.interpolation(), old.easing(), old.showPlayers(), old.showCinematicPlayer(), old.actions());
                     }
                     case "interpolation" -> new Keyframe(old.x(), old.y(), old.z(), old.yaw(), old.pitch(),
                             old.tickOffset(), parseInterpolatorOrInherit(value),
-                            old.easing(), old.showPlayers(), old.showCinematicPlayer());
+                            old.easing(), old.showPlayers(), old.showCinematicPlayer(), old.actions());
                     case "easing" -> new Keyframe(old.x(), old.y(), old.z(), old.yaw(), old.pitch(),
                             old.tickOffset(), old.interpolation(),
-                            parseEasingOrInherit(value), old.showPlayers(), old.showCinematicPlayer());
+                            parseEasingOrInherit(value), old.showPlayers(), old.showCinematicPlayer(), old.actions());
                     case "show-players" -> new Keyframe(old.x(), old.y(), old.z(), old.yaw(), old.pitch(),
                             old.tickOffset(), old.interpolation(),
-                            old.easing(), parseBooleanOrInherit(value), old.showCinematicPlayer());
+                            old.easing(), parseBooleanOrInherit(value), old.showCinematicPlayer(), old.actions());
                     case "show-cinematic-player" -> new Keyframe(old.x(), old.y(), old.z(), old.yaw(),
                             old.pitch(), old.tickOffset(), old.interpolation(),
-                            old.easing(), old.showPlayers(), parseBooleanOrInherit(value));
+                            old.easing(), old.showPlayers(), parseBooleanOrInherit(value), old.actions());
                     default -> throw new IllegalArgumentException("Unknown option: " + option);
                 };
             } catch (IllegalArgumentException e) {
@@ -550,7 +561,7 @@ public final class SplineShotCommand {
                     .append(Component.text(id, NamedTextColor.YELLOW)
                             .decorate(TextDecoration.BOLD))
                     .build());
-            sendInfoLine(sender, "interpolation", CinematicSerializer.interpolatorName(path.getInterpolator()));
+            sendInfoLine(sender, "interpolation", path.getInterpolator().getName());
             sendInfoLine(sender, "duration", path.getDurationTicks() + " ticks (" +
                     String.format("%.1f", path.getDurationTicks() / 20.0) + "s)");
             sendInfoLine(sender, "keyframes", String.valueOf(path.getKeyframes().size()));
@@ -694,6 +705,145 @@ public final class SplineShotCommand {
                 Map.of("trigger", triggerId)));
     }
 
+    // ── Keyframe actions ──────────────────────────────────────────────────────────
+
+    @Command("splineshot|ss|cam addaction command <id> <index> <command>")
+    @CommandDescription("Add a console command action to a keyframe. Use {player} for the player name.")
+    @Permission("splineshot.admin")
+    public void onAddActionCommand(CommandSender sender,
+                                   @Argument(value = "id", suggestions = "cinematic-ids") String id,
+                                   @Argument("index") int index,
+                                   @Argument("command") String command) {
+        addActionToKeyframe(sender, id, index, new CommandAction(command));
+    }
+
+    @Command("splineshot|ss|cam addaction sound <id> <index> <sound>")
+    @CommandDescription("Add a sound action to a keyframe. Sound: e.g. entity.experience_orb.pickup")
+    @Permission("splineshot.admin")
+    public void onAddActionSound(CommandSender sender,
+                                 @Argument(value = "id", suggestions = "cinematic-ids") String id,
+                                 @Argument("index") int index,
+                                 @Argument("sound") String sound) {
+        addActionToKeyframe(sender, id, index, new SoundAction(sound, 1.0f, 1.0f));
+    }
+
+    @Command("splineshot|ss|cam addaction title <id> <index> <title>")
+    @CommandDescription("Add a title action to a keyframe. Format: title|subtitle (MiniMessage). Timing defaults: 5/60/10 ticks.")
+    @Permission("splineshot.admin")
+    public void onAddActionTitle(CommandSender sender,
+                                 @Argument(value = "id", suggestions = "cinematic-ids") String id,
+                                 @Argument("index") int index,
+                                 @Argument("title") String titleStr) {
+        // Allow "Title|Subtitle" pipe-separated input
+        String[] parts = titleStr.split("\\|", 2);
+        String title = parts[0];
+        String subtitle = parts.length > 1 ? parts[1] : "";
+        addActionToKeyframe(sender, id, index,
+                new TitleAction(title, subtitle,
+                        SubtitleEntry.DEFAULT_FADE_IN,
+                        SubtitleEntry.DEFAULT_STAY,
+                        SubtitleEntry.DEFAULT_FADE_OUT));
+    }
+
+    @Command("splineshot|ss|cam removeaction <id> <index> <actionIndex>")
+    @CommandDescription("Remove a keyframe action by its index within the keyframe")
+    @Permission("splineshot.admin")
+    public void onRemoveAction(CommandSender sender,
+                               @Argument(value = "id", suggestions = "cinematic-ids") String id,
+                               @Argument("index") int kfIndex,
+                               @Argument("actionIndex") int actionIndex) {
+        plugin.getCinematicStorage().load(id).ifPresentOrElse(existing -> {
+            List<Keyframe> kfs = existing.getKeyframes();
+            if (kfIndex < 0 || kfIndex >= kfs.size()) {
+                plugin.getMessageParser().send(sender, "keyframe.out-of-range",
+                        Map.of("index", String.valueOf(kfIndex), "max", String.valueOf(kfs.size() - 1)));
+                return;
+            }
+            Keyframe kf = kfs.get(kfIndex);
+            if (actionIndex < 0 || actionIndex >= kf.actions().size()) {
+                plugin.getMessageParser().send(sender, "action.out-of-range",
+                        Map.of("index", String.valueOf(actionIndex),
+                                "max", String.valueOf(Math.max(0, kf.actions().size() - 1))));
+                return;
+            }
+            List<KeyframeAction> newActions = new ArrayList<>(kf.actions());
+            newActions.remove(actionIndex);
+            replaceKeyframe(existing, id, kfIndex,
+                    new Keyframe(kf.x(), kf.y(), kf.z(), kf.yaw(), kf.pitch(),
+                            kf.tickOffset(), kf.interpolation(), kf.easing(),
+                            kf.showPlayers(), kf.showCinematicPlayer(), newActions));
+            plugin.getMessageParser().send(sender, "action.removed",
+                    Map.of("index", String.valueOf(actionIndex), "kf", String.valueOf(kfIndex)));
+        }, () -> plugin.getMessageParser().send(sender, "cinematic.not-found", Map.of("id", id)));
+    }
+
+    // ── Subtitle track ────────────────────────────────────────────────────────────
+
+    @Command("splineshot|ss|cam subtitles <id>")
+    @CommandDescription("List all subtitle entries for a cinematic")
+    @Permission("splineshot.use")
+    public void onSubtitles(CommandSender sender,
+                            @Argument(value = "id", suggestions = "cinematic-ids") String id) {
+        plugin.getCinematicStorage().load(id).ifPresentOrElse(path -> {
+            List<SubtitleEntry> subs = path.getSubtitles();
+            if (subs.isEmpty()) {
+                plugin.getMessageParser().send(sender, "subtitle.none");
+                return;
+            }
+            plugin.sendMessage(sender, Component.text()
+                    .append(plugin.getMessageParser().getPrefix())
+                    .append(Component.text(id + " — " + subs.size() + " subtitle(s)", NamedTextColor.YELLOW))
+                    .build());
+            for (int i = 0; i < subs.size(); i++) {
+                SubtitleEntry sub = subs.get(i);
+                plugin.sendMessage(sender, Component.text()
+                        .append(Component.text("  #" + i + " ", NamedTextColor.GOLD))
+                        .append(Component.text("tick=" + sub.tick() + " ", NamedTextColor.AQUA))
+                        .append(Component.text("[" + sub.fadeIn() + "/" + sub.stay() + "/" + sub.fadeOut() + "] ", NamedTextColor.GRAY))
+                        .append(Component.text(sub.text(), NamedTextColor.WHITE))
+                        .build());
+            }
+        }, () -> plugin.getMessageParser().send(sender, "cinematic.not-found", Map.of("id", id)));
+    }
+
+    @Command("splineshot|ss|cam addsubtitle <id> <tick> <text>")
+    @CommandDescription("Add a subtitle entry to the cinematic track. Text supports MiniMessage. Timing defaults: 5/60/10 ticks.")
+    @Permission("splineshot.admin")
+    public void onAddSubtitle(CommandSender sender,
+                              @Argument(value = "id", suggestions = "cinematic-ids") String id,
+                              @Argument("tick") long tick,
+                              @Argument("text") String text) {
+        plugin.getCinematicStorage().load(id).ifPresentOrElse(existing -> {
+            SubtitleEntry entry = new SubtitleEntry(tick, text,
+                    SubtitleEntry.DEFAULT_FADE_IN, SubtitleEntry.DEFAULT_STAY, SubtitleEntry.DEFAULT_FADE_OUT);
+            plugin.getCinematicStorage().save(id, copyWith(existing).addSubtitle(entry).build());
+            plugin.getMessageParser().send(sender, "subtitle.added",
+                    Map.of("tick", String.valueOf(tick)));
+        }, () -> plugin.getMessageParser().send(sender, "cinematic.not-found", Map.of("id", id)));
+    }
+
+    @Command("splineshot|ss|cam removesubtitle <id> <index>")
+    @CommandDescription("Remove a subtitle entry by index")
+    @Permission("splineshot.admin")
+    public void onRemoveSubtitle(CommandSender sender,
+                                 @Argument(value = "id", suggestions = "cinematic-ids") String id,
+                                 @Argument("index") int index) {
+        plugin.getCinematicStorage().load(id).ifPresentOrElse(existing -> {
+            List<SubtitleEntry> subs = existing.getSubtitles();
+            if (index < 0 || index >= subs.size()) {
+                plugin.getMessageParser().send(sender, "subtitle.out-of-range",
+                        Map.of("index", String.valueOf(index), "max", String.valueOf(Math.max(0, subs.size() - 1))));
+                return;
+            }
+            List<SubtitleEntry> newSubs = new ArrayList<>(subs);
+            newSubs.remove(index);
+            plugin.getCinematicStorage().save(id,
+                    copyWith(existing).subtitles(newSubs).build());
+            plugin.getMessageParser().send(sender, "subtitle.removed",
+                    Map.of("index", String.valueOf(index)));
+        }, () -> plugin.getMessageParser().send(sender, "cinematic.not-found", Map.of("id", id)));
+    }
+
     // ── List / reload ────────────────────────────────────────────────────────────
 
     @Command("splineshot|ss|cam list")
@@ -733,6 +883,44 @@ public final class SplineShotCommand {
         };
     }
 
+    private void addActionToKeyframe(CommandSender sender, String id, int kfIndex, KeyframeAction action) {
+        plugin.getCinematicStorage().load(id).ifPresentOrElse(existing -> {
+            List<Keyframe> kfs = existing.getKeyframes();
+            if (kfIndex < 0 || kfIndex >= kfs.size()) {
+                plugin.getMessageParser().send(sender, "keyframe.out-of-range",
+                        Map.of("index", String.valueOf(kfIndex), "max", String.valueOf(kfs.size() - 1)));
+                return;
+            }
+            Keyframe kf = kfs.get(kfIndex);
+            List<KeyframeAction> newActions = new ArrayList<>(kf.actions());
+            newActions.add(action);
+            replaceKeyframe(existing, id, kfIndex,
+                    new Keyframe(kf.x(), kf.y(), kf.z(), kf.yaw(), kf.pitch(),
+                            kf.tickOffset(), kf.interpolation(), kf.easing(),
+                            kf.showPlayers(), kf.showCinematicPlayer(), newActions));
+            plugin.getMessageParser().send(sender, "action.added",
+                    Map.of("type", action.typeName(), "kf", String.valueOf(kfIndex)));
+        }, () -> plugin.getMessageParser().send(sender, "cinematic.not-found", Map.of("id", id)));
+    }
+
+    private void replaceKeyframe(CameraPath existing, String id, int kfIndex, Keyframe updated) {
+        List<Keyframe> newKfs = new ArrayList<>(existing.getKeyframes());
+        newKfs.set(kfIndex, updated);
+        CinematicBuilder b = copyWith(existing);
+        // copyWith already added existing keyframes — rebuild with new list instead
+        CinematicBuilder fresh = new CinematicBuilder()
+                .interpolator(existing.getInterpolator())
+                .duration(existing.getDurationTicks())
+                .showPlayers(existing.isShowPlayers())
+                .showCinematicPlayer(existing.isShowCinematicPlayer())
+                .showNpcToOthers(existing.isShowNpcToOthers())
+                .closeLoop(existing.isCloseLoop())
+                .loop(existing.isLoop())
+                .subtitles(existing.getSubtitles());
+        newKfs.forEach(fresh::addKeyframe);
+        plugin.getCinematicStorage().save(id, fresh.build());
+    }
+
     /**
      * Returns a CinematicBuilder pre-populated with every field from {@code path},
      * including all existing keyframes. Use this as the base for any mutation so
@@ -746,7 +934,8 @@ public final class SplineShotCommand {
                 .showCinematicPlayer(path.isShowCinematicPlayer())
                 .showNpcToOthers(path.isShowNpcToOthers())
                 .closeLoop(path.isCloseLoop())
-                .loop(path.isLoop());
+                .loop(path.isLoop())
+                .subtitles(path.getSubtitles());
         path.getKeyframes().forEach(b::addKeyframe);
         return b;
     }
@@ -778,6 +967,6 @@ public final class SplineShotCommand {
 
     private static EasingFunction parseEasingOrInherit(String value) {
         if (value.equalsIgnoreCase("inherit")) return null;
-        return CinematicSerializer.easingFromName(value);
+        return EasingFunction.fromName(value);
     }
 }

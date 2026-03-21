@@ -22,4 +22,9 @@ public class BezierInterpolator implements Interpolator {
         }
         return working[0];
     }
+
+    @Override
+    public String getName() {
+        return "BEZIER";
+    }
 }

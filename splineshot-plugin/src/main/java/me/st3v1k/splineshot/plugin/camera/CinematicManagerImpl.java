@@ -67,7 +67,7 @@ public class CinematicManagerImpl implements CinematicManager {
         boolean initialShowPlayers = path.isShowPlayers();
         boolean initialShowCinematicPlayer = path.isShowCinematicPlayer();
         if (!keyframes.isEmpty()) {
-            Keyframe kf0 = keyframes.get(0);
+            Keyframe kf0 = keyframes.getFirst();
             if (kf0.showPlayers() != null) initialShowPlayers = kf0.showPlayers();
             if (kf0.showCinematicPlayer() != null) initialShowCinematicPlayer = kf0.showCinematicPlayer();
         }
@@ -132,7 +132,7 @@ public class CinematicManagerImpl implements CinematicManager {
         if (active == null) return;
 
         CameraEngine engine = engines.remove(uuid);
-        if (engine != null) engine.stop();
+        if (engine != null) engine.stop(); // stop() already removes DARKNESS and resets FOV
 
         CinematicNpc npc = npcs.remove(uuid);
         if (npc != null) npc.remove(active.getPath().isShowNpcToOthers());

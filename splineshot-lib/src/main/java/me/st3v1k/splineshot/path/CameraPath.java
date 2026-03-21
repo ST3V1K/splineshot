@@ -5,6 +5,7 @@ import lombok.RequiredArgsConstructor;
 import me.st3v1k.splineshot.easing.EasingFunction;
 import me.st3v1k.splineshot.interpolation.Interpolator;
 import me.st3v1k.splineshot.keyframe.Keyframe;
+import me.st3v1k.splineshot.subtitle.SubtitleEntry;
 
 import java.util.List;
 
@@ -35,6 +36,11 @@ public class CameraPath {
      * Works independently of closeLoop; combine both for a seamless loop.
      */
     private final boolean loop;
+    /**
+     * Timed subtitle track. Entries are stored sorted by tick in ascending order.
+     * {@code CameraEngine} walks this list and fires each entry once per playback.
+     */
+    private final List<SubtitleEntry> subtitles;
 
     // ── Point matrix ─────────────────────────────────────────────────────────────
 

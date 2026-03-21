@@ -37,4 +37,9 @@ public class CatmullRomInterpolator implements Interpolator {
         }
         return result;
     }
+
+    @Override
+    public String getName() {
+        return "CATMULL_ROM";
+    }
 }

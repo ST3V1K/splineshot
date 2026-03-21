@@ -69,4 +69,13 @@ public enum EasingFunction {
      * Input is clamped to {@code [0, 1]} before evaluation.
      */
     public abstract double apply(double t);
+
+    public static EasingFunction fromName(String name) {
+        try {
+            return EasingFunction.valueOf(name.toUpperCase());
+        } catch (IllegalArgumentException e) {
+            throw new IllegalArgumentException("Unknown easing function: " + name +
+                    ". Valid values: NONE, EASE_IN, EASE_OUT, EASE_IN_OUT, EASE_IN_OUT_SMOOTH");
+        }
+    }
 }

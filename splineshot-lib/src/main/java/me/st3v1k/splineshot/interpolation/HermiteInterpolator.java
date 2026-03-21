@@ -53,4 +53,9 @@ public class HermiteInterpolator implements Interpolator {
         }
         return result;
     }
+
+    @Override
+    public String getName() {
+        return "HERMITE";
+    }
 }

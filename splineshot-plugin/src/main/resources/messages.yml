@@ -49,3 +49,14 @@ trigger:
   none: '<yellow>No triggers are currently registered.'
   fired: '<green>Fired trigger <yellow><trigger></yellow> for <white><player></white>.'
   cannot-fire: '<red>Trigger <yellow><trigger></yellow> cannot fire for <yellow><player></yellow> right now (cooldown, once-limit, or missing permission).'
+
+action:
+  added: '<green>Added <yellow><type></yellow> action to keyframe <yellow>#<kf></yellow>.'
+  removed: '<green>Removed action <yellow>#<index></yellow> from keyframe <yellow>#<kf></yellow>.'
+  out-of-range: '<red>Action index <yellow><index></yellow> is out of range (0–<max>).'
+
+subtitle:
+  added: '<green>Subtitle added at tick <yellow><tick></yellow>.'
+  removed: '<green>Subtitle <yellow>#<index></yellow> removed.'
+  none: '<yellow>This cinematic has no subtitle entries.'
+  out-of-range: '<red>Subtitle index <yellow><index></yellow> is out of range (0–<max>).'

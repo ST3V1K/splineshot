@@ -3,8 +3,10 @@ package me.st3v1k.splineshot.api.builder;
 import me.st3v1k.splineshot.interpolation.Interpolator;
 import me.st3v1k.splineshot.keyframe.Keyframe;
 import me.st3v1k.splineshot.path.CameraPath;
+import me.st3v1k.splineshot.subtitle.SubtitleEntry;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 
 public class CinematicBuilder {
@@ -16,6 +18,7 @@ public class CinematicBuilder {
     private boolean showNpcToOthers = false;
     private boolean closeLoop = false;
     private boolean loop = false;
+    private final List<SubtitleEntry> subtitleEntries = new ArrayList<>();
 
     public CinematicBuilder addKeyframe(Keyframe keyframe) {
         keyframes.add(keyframe);
@@ -60,8 +63,26 @@ public class CinematicBuilder {
         return this;
     }
 
+    /** Add a single timed subtitle entry to the track. */
+    public CinematicBuilder addSubtitle(SubtitleEntry entry) {
+        subtitleEntries.add(entry);
+        return this;
+    }
+
+    /** Replace the entire subtitle track. */
+    public CinematicBuilder subtitles(List<SubtitleEntry> entries) {
+        subtitleEntries.clear();
+        if (entries != null) subtitleEntries.addAll(entries);
+        return this;
+    }
+
     public CameraPath build() {
+        // Keep subtitles sorted by tick so CameraEngine can walk them with a pointer
+        List<SubtitleEntry> sortedSubs = subtitleEntries.stream()
+                .sorted(Comparator.comparingLong(SubtitleEntry::tick))
+                .toList();
         return new CameraPath(List.copyOf(keyframes), interpolator, durationTicks,
-                showPlayers, showCinematicPlayer, showNpcToOthers, closeLoop, loop);
+                showPlayers, showCinematicPlayer, showNpcToOthers, closeLoop, loop,
+                sortedSubs);
     }
 }
