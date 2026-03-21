@@ -192,6 +192,9 @@ public final class SplineShotCommand {
         plugin.getMessageParser().send(target, "cinematic.started", Map.of("id", id));
     }
 
+    @Command("splineshot|ss|cam stop")
+    @CommandDescription("Stop your currently playing cinematic")
+    @Permission("splineshot.use")
     public void onStop(Player sender) {
         if (!plugin.getCinematicManager().isPlaying(sender)) {
             plugin.getMessageParser().send(sender, "cinematic.not-playing");
@@ -322,16 +325,7 @@ public final class SplineShotCommand {
             }
             List<Keyframe> newKfs = new ArrayList<>(kfs);
             newKfs.remove(index);
-            CinematicBuilder freshBuilder = new CinematicBuilder()
-                    .interpolator(existing.getInterpolator())
-                    .duration(existing.getDurationTicks())
-                    .showPlayers(existing.isShowPlayers())
-                    .showCinematicPlayer(existing.isShowCinematicPlayer())
-                    .showNpcToOthers(existing.isShowNpcToOthers())
-                    .closeLoop(existing.isCloseLoop())
-                    .loop(existing.isLoop());
-            newKfs.forEach(freshBuilder::addKeyframe);
-            plugin.getCinematicStorage().save(id, freshBuilder.build());
+            plugin.getCinematicStorage().save(id, copyWith(existing).keyframes(newKfs).build());
             plugin.getMessageParser().send(sender, "keyframe.removed",
                     Map.of("index", String.valueOf(index)));
         }, () -> plugin.getMessageParser().send(sender, "cinematic.not-found", Map.of("id", id)));
@@ -521,16 +515,7 @@ public final class SplineShotCommand {
 
             List<Keyframe> newKfs = new ArrayList<>(kfs);
             newKfs.set(index, updated);
-            CinematicBuilder freshBuilder = new CinematicBuilder()
-                    .interpolator(existing.getInterpolator())
-                    .duration(existing.getDurationTicks())
-                    .showPlayers(existing.isShowPlayers())
-                    .showCinematicPlayer(existing.isShowCinematicPlayer())
-                    .showNpcToOthers(existing.isShowNpcToOthers())
-                    .closeLoop(existing.isCloseLoop())
-                    .loop(existing.isLoop());
-            newKfs.forEach(freshBuilder::addKeyframe);
-            plugin.getCinematicStorage().save(id, freshBuilder.build());
+            plugin.getCinematicStorage().save(id, copyWith(existing).keyframes(newKfs).build());
 
             String displayValue = switch (option.toLowerCase()) {
                 case "position" -> String.format("here (%.3f, %.3f, %.3f)",
@@ -906,19 +891,7 @@ public final class SplineShotCommand {
     private void replaceKeyframe(CameraPath existing, String id, int kfIndex, Keyframe updated) {
         List<Keyframe> newKfs = new ArrayList<>(existing.getKeyframes());
         newKfs.set(kfIndex, updated);
-        CinematicBuilder b = copyWith(existing);
-        // copyWith already added existing keyframes — rebuild with new list instead
-        CinematicBuilder fresh = new CinematicBuilder()
-                .interpolator(existing.getInterpolator())
-                .duration(existing.getDurationTicks())
-                .showPlayers(existing.isShowPlayers())
-                .showCinematicPlayer(existing.isShowCinematicPlayer())
-                .showNpcToOthers(existing.isShowNpcToOthers())
-                .closeLoop(existing.isCloseLoop())
-                .loop(existing.isLoop())
-                .subtitles(existing.getSubtitles());
-        newKfs.forEach(fresh::addKeyframe);
-        plugin.getCinematicStorage().save(id, fresh.build());
+        plugin.getCinematicStorage().save(id, copyWith(existing).keyframes(newKfs).build());
     }
 
     /**

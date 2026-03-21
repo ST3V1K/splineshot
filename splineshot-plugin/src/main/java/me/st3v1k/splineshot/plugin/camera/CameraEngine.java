@@ -11,7 +11,7 @@ import me.st3v1k.splineshot.path.CameraPath;
 import me.st3v1k.splineshot.plugin.SplineShotPlugin;
 import me.st3v1k.splineshot.plugin.scheduler.ScheduledTask;
 import me.st3v1k.splineshot.subtitle.SubtitleEntry;
-import net.kyori.adventure.text.minimessage.MiniMessage;
+import net.kyori.adventure.text.Component;
 import net.kyori.adventure.title.Title;
 import org.bukkit.Location;
 import org.bukkit.NamespacedKey;
@@ -21,7 +21,9 @@ import org.bukkit.entity.TextDisplay;
 
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.function.Consumer;
 
 /**
@@ -41,8 +43,6 @@ import java.util.function.Consumer;
 @RequiredArgsConstructor
 public class CameraEngine {
 
-    private static final MiniMessage MM = MiniMessage.miniMessage();
-
     private final SplineShotPlugin plugin;
     private final ActiveCinematicImpl cinematic;
     private final Runnable onFinish;
@@ -59,6 +59,12 @@ public class CameraEngine {
      * on the region thread to avoid triggering JVM class loading inside the tick loop.
      */
     private List<Title> precomputedSubtitles;
+    /**
+     * Pre-computed {@link Title} objects for each {@link TitleAction}, keyed by the action
+     * instance. Built at {@link #start()} time for the same reason as subtitle pre-computation
+     * (pitfall #5: Title.Times.times triggers class loading on first call).
+     */
+    private Map<KeyframeAction, Title> precomputedActionTitles;
 
     // ── Lifecycle ────────────────────────────────────────────────────────────────
 
@@ -83,19 +89,29 @@ public class CameraEngine {
         player.setSpectatorTarget(display);
 
         // Fire kf[0] actions immediately
-        fireActions(keyframes.get(0), path, player, 0);
+        fireActions(keyframes.getFirst(), path, player, 0);
 
-        // Pre-compute Title objects now so tick() never triggers class loading
+        // Pre-compute Title objects now so tick() never triggers class loading (pitfall #5)
         precomputedSubtitles = new ArrayList<>(path.getSubtitles().size());
         for (SubtitleEntry sub : path.getSubtitles()) {
-            Title.Times times = Title.Times.times(
-                    Duration.ofMillis(sub.fadeIn() * 50L),
-                    Duration.ofMillis(sub.stay() * 50L),
-                    Duration.ofMillis(sub.fadeOut() * 50L));
             precomputedSubtitles.add(Title.title(
-                    net.kyori.adventure.text.Component.text(" "),
-                    MM.deserialize(sub.text()),
-                    times));
+                    Component.text(" "),
+                    plugin.getMessageParser().parseString(sub.text(), Map.of()),
+                    makeTimes(sub.fadeIn(), sub.stay(), sub.fadeOut())));
+        }
+
+        precomputedActionTitles = new HashMap<>();
+        for (Keyframe kf : keyframes) {
+            for (KeyframeAction action : kf.actions()) {
+                if (action instanceof TitleAction(String title, String subtitle, int fadeIn, int stay, int fadeOut)) {
+                    precomputedActionTitles.put(action, Title.title(
+                            title.isEmpty() ? Component.empty()
+                                    : plugin.getMessageParser().parseString(title, Map.of()),
+                            subtitle.isEmpty() ? Component.empty()
+                                    : plugin.getMessageParser().parseString(subtitle, Map.of()),
+                            makeTimes(fadeIn, stay, fadeOut)));
+                }
+            }
         }
 
         task = plugin.getSchedulerAdapter().runLocationTimer(first, this::tick, 1L, 1L);
@@ -189,25 +205,21 @@ public class CameraEngine {
                     try {
                         NamespacedKey key = NamespacedKey.fromString(a.sound());
                         if (key != null) {
-                            player.playSound(player.getLocation(),
-                                    org.bukkit.Registry.SOUNDS.get(key), a.volume(), a.pitch());
+                            Sound sound = org.bukkit.Registry.SOUNDS.get(key);
+                            if (sound != null) {
+                                player.playSound(player.getLocation(), sound, a.volume(), a.pitch());
+                            } else {
+                                plugin.debug("Unknown sound key: " + a.sound());
+                            }
                         }
                     } catch (Exception ex) {
                         plugin.debug("Invalid sound: " + a.sound());
                     }
                 }
             }
-            case TitleAction a -> {
-                Title.Times times = Title.Times.times(
-                        Duration.ofMillis(a.fadeIn() * 50L),
-                        Duration.ofMillis(a.stay() * 50L),
-                        Duration.ofMillis(a.fadeOut() * 50L));
-                Title title = Title.title(
-                        a.title().isEmpty() ? net.kyori.adventure.text.Component.empty() : MM.deserialize(a.title()),
-                        a.subtitle()
-                                .isEmpty() ? net.kyori.adventure.text.Component.empty() : MM.deserialize(a.subtitle()),
-                        times);
-                player.showTitle(title);
+            case TitleAction ignored -> {
+                Title title = precomputedActionTitles.get(action);
+                if (title != null) player.showTitle(title);
             }
         }
     }
@@ -243,5 +255,14 @@ public class CameraEngine {
         return new Location(cinematic.getPlayer().getWorld(),
                 pos[0], pos[1], pos[2],
                 (float) pos[3], (float) pos[4]);
+    }
+
+    // ── Helpers ───────────────────────────────────────────────────────────────────
+
+    private static Title.Times makeTimes(int fadeIn, int stay, int fadeOut) {
+        return Title.Times.times(
+                Duration.ofMillis(fadeIn * 50L),
+                Duration.ofMillis(stay * 50L),
+                Duration.ofMillis(fadeOut * 50L));
     }
 }

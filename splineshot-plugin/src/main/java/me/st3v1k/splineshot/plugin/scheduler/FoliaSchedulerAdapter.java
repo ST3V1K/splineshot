@@ -16,6 +16,15 @@ public class FoliaSchedulerAdapter implements me.st3v1k.splineshot.plugin.schedu
     private final List<ScheduledTask> tasks = new ArrayList<>();
 
     @Override
+    public me.st3v1k.splineshot.plugin.scheduler.ScheduledTask runGlobalTimer(
+            Runnable task, long delayTicks, long periodTicks) {
+        ScheduledTask t = plugin.getServer().getGlobalRegionScheduler().runAtFixedRate(
+                plugin, st -> task.run(), delayTicks, periodTicks);
+        if (t != null) tasks.add(t);
+        return wrap(t);
+    }
+
+    @Override
     public me.st3v1k.splineshot.plugin.scheduler.ScheduledTask runEntityTimer(
             Entity entity, Runnable task, long delayTicks, long periodTicks) {
         ScheduledTask t = entity.getScheduler().runAtFixedRate(

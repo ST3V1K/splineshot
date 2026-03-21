@@ -16,6 +16,13 @@ public class BukkitSchedulerAdapter implements SchedulerAdapter {
     private final List<BukkitTask> tasks = new ArrayList<>();
 
     @Override
+    public ScheduledTask runGlobalTimer(Runnable task, long delayTicks, long periodTicks) {
+        BukkitTask t = plugin.getServer().getScheduler().runTaskTimer(plugin, task, delayTicks, periodTicks);
+        tasks.add(t);
+        return wrap(t);
+    }
+
+    @Override
     public ScheduledTask runEntityTimer(Entity entity, Runnable task, long delayTicks, long periodTicks) {
         BukkitTask t = plugin.getServer().getScheduler().runTaskTimer(plugin, task, delayTicks, periodTicks);
         tasks.add(t);

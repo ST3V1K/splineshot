@@ -6,6 +6,9 @@ import org.bukkit.entity.Entity;
 /** Abstracts Bukkit and Folia schedulers so the rest of the plugin never needs to check isFolia. */
 public interface SchedulerAdapter {
 
+    /** Schedules a repeating task on the global region scheduler (Folia-safe for all-player iteration). */
+    ScheduledTask runGlobalTimer(Runnable task, long delayTicks, long periodTicks);
+
     ScheduledTask runEntityTimer(Entity entity, Runnable task, long delayTicks, long periodTicks);
 
     ScheduledTask runLocationTimer(Location location, Runnable task, long delayTicks, long periodTicks);

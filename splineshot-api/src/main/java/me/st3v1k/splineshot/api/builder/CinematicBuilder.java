@@ -25,6 +25,13 @@ public class CinematicBuilder {
         return this;
     }
 
+    /** Replace the entire keyframe list. */
+    public CinematicBuilder keyframes(List<Keyframe> kfs) {
+        keyframes.clear();
+        if (kfs != null) keyframes.addAll(kfs);
+        return this;
+    }
+
     public CinematicBuilder interpolator(Interpolator interpolator) {
         this.interpolator = interpolator;
         return this;
