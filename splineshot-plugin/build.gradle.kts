@@ -36,7 +36,7 @@ tasks {
         relocate("org.incendo.cloud", "me.st3v1k.splineshot.plugin.libs.cloud")
     }
     runServer {
-        minecraftVersion("1.21.11")
+        minecraftVersion("1.21.4")
         downloadPlugins {
             modrinth("packetevents", "2.11.2+spigot")
         }
@@ -44,7 +44,7 @@ tasks {
 }
 
 runPaper.folia.registerTask {
-    minecraftVersion("1.21.11")
+    minecraftVersion("1.21.4")
     downloadPlugins {
         modrinth("packetevents", "2.11.2+spigot")
     }

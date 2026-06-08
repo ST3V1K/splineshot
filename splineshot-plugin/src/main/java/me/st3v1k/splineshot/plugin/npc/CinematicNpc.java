@@ -57,10 +57,10 @@ public class CinematicNpc {
                 SpigotConversionUtil.fromBukkitLocation(location),
                 location.getYaw(), 0, null));
 
-        // Enable all skin layers — index 16 = displayed skin parts (byte bitmask)
+        // Enable all skin layers — index 17 = displayed skin parts (byte bitmask)
         // 0x7f = all 7 bits: cape, jacket, left sleeve, right sleeve, left pants, right pants, hat
         user.sendPacket(new WrapperPlayServerEntityMetadata(
-                entityId, List.of(new EntityData<>(16, EntityDataTypes.BYTE, (byte) 0x7f))));
+                entityId, List.of(new EntityData<>(17, EntityDataTypes.BYTE, (byte) 0x7f))));
     }
 
     /**
